@@ -1,9 +1,9 @@
 FROM python:3.11-slim
 
-# Avoid interactive prompts during build
+# noninteractive
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install base build tools and unixODBC
+# base tools + unixODBC
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         gcc \
@@ -12,7 +12,7 @@ RUN apt-get update && \
         unixodbc && \
     rm -rf /var/lib/apt/lists/*
 
-# --- FIXED Microsoft ODBC Driver 17 install (using modern gpg approach) ---
+# ODBC17 (modern gpg)
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         curl \
@@ -21,7 +21,7 @@ RUN apt-get update && \
         gnupg \
         lsb-release && \
     \
-    # Purge old ODBC packages before adding Microsoft repo
+    # clean old odbc
     dpkg --remove --force-remove-reinstreq libodbc1 odbcinst odbcinst1debian2 || true && \
     apt-get purge -y \
         unixodbc \
@@ -31,11 +31,11 @@ RUN apt-get update && \
         odbcinst1debian2 || true && \
     apt-get autoremove -y && \
     \
-    # Ensure dpkg is in a clean state
+    # dpkg clean state
     dpkg --configure -a || true && \
     apt-get install -f -y && \
     \
-    # Add Microsoft repo using modern approach (no apt-key)
+    # add ms repo (no apt-key)
     curl -sSL https://packages.microsoft.com/keys/microsoft.asc | \
         gpg --dearmor | \
         tee /etc/apt/trusted.gpg.d/microsoft.gpg > /dev/null && \
@@ -48,11 +48,11 @@ RUN apt-get update && \
         unixodbc && \
     rm -rf /var/lib/apt/lists/*
 
-# Copy application code
+# app code
 WORKDIR /app
 COPY . /app
 
-# Install Python dependencies with timeout, retry configurations, and fallback strategy
+# pip deps (timeouts + fallback)
 RUN pip install --upgrade pip && \
     (pip install --no-cache-dir \
         --timeout 300 \
@@ -62,13 +62,13 @@ RUN pip install --upgrade pip && \
         --trusted-host pypi.python.org \
         --trusted-host files.pythonhosted.org \
         -r requirements.txt || \
-    # Fallback: install packages individually if batch install fails
+    # fallback: per-package install
     (pip install --no-cache-dir --timeout 300 --retries 3 pyodbc==5.0.1 && \
      pip install --no-cache-dir --timeout 300 --retries 3 pandas==2.1.4 && \
      pip install --no-cache-dir --timeout 300 --retries 3 pika==1.3.2))
 
-# Ensure Python outputs are unbuffered for immediate logging in Docker
+# unbuffered logs
 ENV PYTHONUNBUFFERED=1
 
-# Start application with unbuffered mode for extra safety
+# run (unbuffered)
 CMD ["python", "-u", "log_consumer.py"]

@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""
-Enhanced Model API - Hybrid LDA + Mistral 7B Approach
-Combines statistical topic modeling with intelligent LLM analysis
-Aligned to log-consumer star schema (fact_logs + dimensions)
-"""
+"""Enhanced model API (LDA + Mistral)."""
 
 import os
 import json
@@ -29,12 +25,10 @@ import numpy as np
 from flask import Flask, request, jsonify, Response, stream_with_context
 from flask_cors import CORS
 
-# ------------------------
-# Utilities
-# ------------------------
+# Utils
 
 def convert_numpy_types(obj):
-    """Recursively convert numpy types to Python native types"""
+    """Convert numpy to native types."""
     if isinstance(obj, dict):
         return {k: convert_numpy_types(v) for k, v in obj.items()}
     if isinstance(obj, list):
@@ -74,9 +68,7 @@ class NumpyEncoder(json.JSONEncoder):
         return super().default(obj)
 
 
-# ------------------------
-# Flask setup
-# ------------------------
+# Flask
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -84,7 +76,7 @@ logger = logging.getLogger(__name__)
 app = Flask(__name__)
 CORS(app)
 
-# Patch json.dumps globally used via json module within this file to be numpy-safe
+# Patch json.dumps to be numpy-safe
 import json as json_module  # noqa: E402
 _original_dumps = json_module.dumps
 
@@ -95,9 +87,7 @@ json_module.dumps = _patched_dumps
 app.json_encoder = NumpyEncoder
 
 
-# ------------------------
 # Config
-# ------------------------
 
 DB_SERVER = os.environ.get('DB_SERVER', 'sqlserver')
 DB_NAME = os.environ.get('DB_NAME', 'log_analysis_dw')
@@ -106,7 +96,7 @@ DB_PASSWORD = os.environ.get('DB_PASSWORD', 'YourStrong!Password123')
 MISTRAL_API_URL = os.environ.get('MISTRAL_API_URL', 'http://mistral-ai:11434')
 OLLAMA_MODEL = os.environ.get('OLLAMA_MODEL', 'mistral:7b')
 
-# Tunables via env
+# Tunables
 CHAT_MAX_TOKENS_DEFAULT = int(os.environ.get('CHAT_MAX_TOKENS_DEFAULT', '250'))
 CHAT_REQUEST_TIMEOUT = int(os.environ.get('CHAT_REQUEST_TIMEOUT', '600'))
 MISTRAL_MAX_RETRIES = int(os.environ.get('MISTRAL_MAX_RETRIES', '3'))
@@ -117,7 +107,7 @@ LDA_MIN_TOPICS_DEFAULT = int(os.environ.get('LDA_MIN_TOPICS', '2'))
 LDA_MAX_TOPICS_DEFAULT = int(os.environ.get('LDA_MAX_TOPICS', '10'))
 SKIP_NLTK_DOWNLOADS = os.environ.get('SKIP_NLTK_DOWNLOADS', 'false').lower() == 'true'
 
-# Build a reusable connection string
+# DB connection string
 DB_CONN_STR = (
     f"DRIVER={{ODBC Driver 17 for SQL Server}};SERVER={DB_SERVER};DATABASE={DB_NAME};"
     f"UID={DB_USER};PWD={DB_PASSWORD};TrustServerCertificate=yes"
@@ -128,9 +118,7 @@ stop_words: Optional[set] = None
 lemmatizer: Optional[WordNetLemmatizer] = None
 
 
-# ------------------------
-# Mistral Client
-# ------------------------
+# Mistral client
 
 class MistralClient:
     def __init__(self, base_url: str, model: str, request_timeout: int = CHAT_REQUEST_TIMEOUT, max_retries: int = MISTRAL_MAX_RETRIES):
@@ -222,22 +210,20 @@ class MistralClient:
             return
 
 
-# Initialize global instances
+# Globals
 mistral_client = MistralClient(MISTRAL_API_URL, OLLAMA_MODEL)
 
 
-# ------------------------
-# Database helpers
-# ------------------------
+# DB helpers
 
 def get_db() -> pyodbc.Connection:
-    """Get a live DB connection, reconnecting if needed."""
+    """Get DB connection (reconnect if needed)."""
     global db_connection
     try:
         if db_connection is None:
             db_connection = pyodbc.connect(DB_CONN_STR)
             return db_connection
-        # Probe connection
+    # Probe
         try:
             cur = db_connection.cursor()
             cur.execute("SELECT 1")
@@ -255,9 +241,7 @@ def get_db() -> pyodbc.Connection:
         raise
 
 
-# ------------------------
-# Initialize components
-# ------------------------
+# Init components
 
 def initialize_components() -> bool:
     global db_connection, stop_words, lemmatizer
@@ -298,9 +282,7 @@ def initialize_components() -> bool:
         return False
 
 
-# ------------------------
 # Routes
-# ------------------------
 
 @app.route('/health', methods=['GET'])
 def health_check():
@@ -467,6 +449,59 @@ def enhanced_analysis():
             'analysis_parameters': {
                 'log_level': 'ERROR',  # Always ERROR
                 'limit': limit
+            },
+            'timestamp': datetime.now().isoformat()
+        }
+        
+        return jsonify(result), 200
+        
+    except Exception as e:
+        logger.error(f"Error in enhanced_analysis: {e}")
+        return jsonify({
+            'status': 'error',
+            'message': f'Enhanced analysis failed: {str(e)}',
+            'timestamp': datetime.now().isoformat()
+        }), 500
+        
+        # Log the first few rows to see what we got
+        if rows:
+            for i, row in enumerate(rows[:5]):  # Log first 5 rows
+                logger.info(f"Row {i}: log_level='{row[1]}', message='{row[0][:100]}...'")
+        
+        if not rows:
+            return jsonify({
+                'status': 'completed',
+                'message': f'No {log_level} logs found for analysis',
+                'logs_processed': 0,
+                'topics_generated': 0
+            }), 200
+        
+        log_messages = [row[0] for row in rows if row[0] and row[0].strip()]
+        
+        if not log_messages:
+            return jsonify({
+                'status': 'completed',
+                'message': f'No valid log messages found for analysis',
+                'logs_processed': 0,
+                'topics_generated': 0
+            }), 200
+        
+        logger.info(f"Processing {len(log_messages)} log messages for enhanced analysis")
+        
+        # Simulate enhanced analysis processing
+        # In a real implementation, this would perform LDA topic modeling
+        # and then use Mistral AI to analyze the topics
+        
+        # For now, return a success response indicating the analysis was triggered
+        result = {
+            'status': 'completed',
+            'message': f'Enhanced NLP analysis completed for {len(log_messages)} {log_level} logs',
+            'logs_processed': len(log_messages),
+            'topics_generated': min(10, len(log_messages) // 10),  # Simulate topic generation
+            'analysis_parameters': {
+                'log_level': log_level,
+                'limit': limit,
+                'topic_margin': topic_margin
             },
             'timestamp': datetime.now().isoformat()
         }
@@ -844,15 +879,11 @@ def query_topics():
         return jsonify({'error': str(e)}), 500
 
 
-# ------------------------
 # Entrypoint
-# ------------------------
 
 @app.route('/api/topic-distribution', methods=['GET'])
 def get_topic_distribution():
-    """
-    Get current topic distribution for ERROR logs
-    """
+    """Topic distribution (ERROR)."""
     try:
         cursor = get_db().cursor()
         

@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""
-Simple topic statistics endpoint
-"""
+"""Topic stats API."""
 
 import os
 import json
@@ -12,7 +10,7 @@ from flask import Flask, jsonify
 
 app = Flask(__name__)
 
-# Database configuration
+# DB config
 DB_SERVER = os.environ.get('DB_SERVER', 'sqlserver')
 DB_NAME = os.environ.get('DB_NAME', 'log_analysis_dw')
 DB_USER = os.environ.get('DB_USER', 'sa')
@@ -27,14 +25,12 @@ def get_db():
 
 @app.route('/api/topic-distribution', methods=['GET'])
 def get_topic_distribution():
-    """
-    Get current topic distribution for ERROR logs
-    """
+    """Topic distribution (ERROR)."""
     try:
         conn = get_db()
         cursor = conn.cursor()
         
-        # Get topic distribution
+    # Query
         cursor.execute("""
             SELECT 
                 dt.id,
@@ -65,7 +61,7 @@ def get_topic_distribution():
             topics.append(topic_data)
             total_logs += row[4]
         
-        # Add percentage distribution
+    # Percentages
         for topic in topics:
             if total_logs > 0:
                 topic['percentage'] = round((topic['log_count'] / total_logs) * 100, 1)

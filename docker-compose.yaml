@@ -1,15 +1,15 @@
 version: '3.8'
 
 services:
-  # Service 1: RabbitMQ
+  # RabbitMQ + UI
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: rabbitmq
     ports:
-      - "5672:5672"  # Port pour les applications
-      - "15672:15672" # Interface web de management
+      - "5672:5672"
+      - "15672:15672"
 
-  # Service 2: SQL Server
+  # SQL Server
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2019-latest
     container_name: sqlserver
@@ -19,11 +19,11 @@ services:
       - "MSSQL_ENCRYPT=false"
       - "MSSQL_TRUST_SERVER_CERTIFICATE=true"
     ports:
-      - "11433:1433" # Use non-default host port to avoid conflict with local SQL Server
+      - "11433:1433"
     volumes:
       - sqlserver_data:/var/opt/mssql
 
-  # Service 3: Backend Spring Boot
+  # Backend API
   backend:
     build: ./dynamic-db-connector
     container_name: backend-app
@@ -36,40 +36,33 @@ services:
         condition: service_healthy
     ports:
       - "8080:8080"
-    # Allow access to host machine databases
+    # Host access
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    # Mount database log directories for log access
+    # DB logs
     volumes:
-      - "C:/app:/host_oracle:ro"  # Mount Oracle directory to /host_oracle as read-only
-      - "C:/xampp:/host_mysql/xampp:ro"  # Mount XAMPP MySQL directory (if exists)
-      - "C:/temp/postgresql_logs:/host_postgres/logs:ro"  # Mount temp PostgreSQL logs directory
-      # PostgreSQL requires administrator access - copy logs to C:/temp/postgresql_logs/ for access
+      - "C:/app:/host_oracle:ro"
+      - "C:/xampp:/host_mysql/xampp:ro"
+      - "C:/temp/postgresql_logs:/host_postgres/logs:ro"
     environment:
-      # Important : On utilise les noms de service Docker pour la communication
       SPRING_RABBITMQ_HOST: rabbitmq
-      # Standard Spring datasource envs (override defaults if needed)
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=log_analysis_dw;encrypt=false;trustServerCertificate=true"
       SPRING_DATASOURCE_USERNAME: "sa"
       SPRING_DATASOURCE_PASSWORD: "YourStrong!Password123"
       APP_MODEL_API_URL: "http://model-api:5001"
       REDIS_HOST: redis
       REDIS_PORT: 6379
-  
-  
-  
-  
-  
-  # Service 4: Frontend Angular
+
+  # Frontend
   frontend:
     build: ./frontend
     container_name: frontend-app
     ports:
-      - "80:80" # Accessible sur http://localhost
+      - "80:80"
     depends_on:
       - backend
 
-  # Service 5: Consommateur de Logs Python
+  # Log consumer
   log-consumer:
     build: ./python-scripts/log_consumer
     container_name: log-consumer
@@ -85,7 +78,7 @@ services:
       - sqlserver
       - redis
 
-  # Service 6: Ollama Mistral 7B AI Service
+  # Mistral (Ollama)
   mistral-ai:
     image: ollama/ollama:latest
     container_name: mistral-ai
@@ -102,7 +95,7 @@ services:
       retries: 5
       start_period: 60s
 
-  # Service 7: Enhanced API du Modèle Python (LDA + Mistral)
+  # Model API
   model-api:
     build: ./python-scripts/model_api
     container_name: model-api
@@ -120,7 +113,7 @@ services:
       - mistral-ai
       - redis
 
-  # Service 8: Database Web Interface (Adminer)
+  # Adminer
   adminer:
     image: adminer
     container_name: adminer
@@ -130,7 +123,7 @@ services:
     depends_on:
       - sqlserver
 
-  # Service 9: Redis (Cache)
+  # Redis (cache)
   redis:
     image: redis:7-alpine
     container_name: redis

@@ -2,34 +2,34 @@ import json
 import os
 import re
 import time
-import hashlib  # Compute SHA-256 in Python to avoid SQL HASHBYTES parameter issues
+import hashlib  # SHA-256 (match SQL NVARCHAR)
 from threading import Thread, Lock
 
 import pandas as pd
 import pika
 import pyodbc
 
-# --- Configuration ---
+# Config
 RABBITMQ_HOST = os.environ.get('RABBITMQ_HOST', 'rabbitmq')
 QUEUE_NAME = 'log_queue'
 
-# --- SQL Server Connection Details ---
+# SQL Server
 DB_SERVER = os.environ.get('DB_SERVER', 'sqlserver')
 DB_NAME = os.environ.get('DB_NAME', 'log_analysis')
 DB_USER = os.environ.get('DB_USER', 'sa')
 DB_PASSWORD = os.environ.get('DB_PASSWORD', 'YourStrong!Password123')
 
-# --- Batching Configuration ---
+# Batching
 log_batch = []
 batch_lock = Lock()
 MAX_BATCH_SIZE = 500000
 MAX_BATCH_TIME = 10
 
-# --- Database Connection ---
+# DB
 db_connection = None
 
 def create_database_if_not_exists():
-    """Create database using connection to master database (needed in fresh Docker SQL Server)."""
+    """Ensure DB exists (via master)."""
     try:
         print(f"[*] Ensuring database '{DB_NAME}' exists...")
         master_conn_str = (
@@ -58,7 +58,7 @@ def create_database_if_not_exists():
         return False
 
 def initialize_database():
-    """Initializes the connection to the SQL Server, sets up star schema tables, fixes column types, and adds indexes."""
+    """Connect and init schema + indexes."""
     global db_connection
     try:
         # Ensure DB exists (important in Docker on first run)
@@ -72,7 +72,7 @@ def initialize_database():
         db_connection = pyodbc.connect(conn_str)
         cursor = db_connection.cursor()
 
-        # --- Dimension: DateTime ---
+    # dim_datetime
         cursor.execute("""
         IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='dim_datetime' and xtype='U')
         CREATE TABLE dim_datetime (
@@ -88,7 +88,7 @@ def initialize_database():
         );
         """)
 
-        # --- Dimension: Server ---
+    # dim_server
         cursor.execute("""
         IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='dim_server' and xtype='U')
         CREATE TABLE dim_server (
@@ -99,7 +99,7 @@ def initialize_database():
         );
         """)
 
-        # --- Dimension: Actor ---
+    # dim_actor
         cursor.execute("""
         IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='dim_actor' and xtype='U')
         CREATE TABLE dim_actor (
@@ -108,7 +108,7 @@ def initialize_database():
         );
         """)
 
-        # --- Dimension: Log Type ---
+    # dim_log_type
         cursor.execute("""
         IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='dim_log_type' and xtype='U')
         CREATE TABLE dim_log_type (
@@ -117,7 +117,7 @@ def initialize_database():
         );
         """)
 
-        # --- Dimension: Topic (for ERROR log analysis only) ---
+    # dim_topic (ERROR)
         cursor.execute("""
         IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='dim_topic' and xtype='U')
         CREATE TABLE dim_topic (
@@ -132,7 +132,7 @@ def initialize_database():
         );
         """)
 
-        # --- Fact Table: Logs ---
+    # fact_logs
         cursor.execute("""
         IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='fact_logs' and xtype='U')
         CREATE TABLE fact_logs (
@@ -149,7 +149,7 @@ def initialize_database():
 
         db_connection.commit()
 
-        # --- Verify message column type and adjust if needed (legacy NTEXT -> NVARCHAR(MAX)) ---
+    # Ensure NVARCHAR(MAX)
         cursor.execute("""
         SELECT system_type_id
         FROM sys.columns
@@ -168,8 +168,7 @@ def initialize_database():
         else:
             print("[*] fact_logs.message is already NVARCHAR(MAX).")
 
-        # --- Add computed hash column for message if not exists ---
-        # Use HASHBYTES over message column in T-SQL (valid on NVARCHAR). Persisted and indexed for fast lookup.
+    # Computed hash column (persisted)
         cursor.execute("""
         IF NOT EXISTS (
             SELECT * FROM sys.columns
@@ -183,7 +182,7 @@ def initialize_database():
         """)
         db_connection.commit()
 
-        # --- Add topic_id column to existing fact_logs tables (migration for topic analysis) ---
+    # Add topic_id if missing
         cursor.execute("""
         IF NOT EXISTS (
             SELECT * FROM sys.columns
@@ -202,7 +201,7 @@ def initialize_database():
         """)
         db_connection.commit()
 
-        # --- Create index on dedup columns + hash ---
+    # Index for dedup + hash
         cursor.execute("""
         IF NOT EXISTS (
             SELECT name
@@ -215,7 +214,7 @@ def initialize_database():
         """)
         db_connection.commit()
 
-        # --- Create index on topic_id for faster ERROR log analysis ---
+    # Index on (log_level, topic_id)
         cursor.execute("""
         IF NOT EXISTS (
             SELECT name
@@ -228,10 +227,10 @@ def initialize_database():
         """)
         db_connection.commit()
 
-        # --- dim_topic table ready for dynamic topic generation ---
+    # dim_topic ready
         print("[*] dim_topic table ready for AI-driven topic discovery")
 
-        print("[*] Star schema tables are ready, column types verified, and indexes applied.")
+        print("[*] Star schema ready; indexes applied.")
 
         cursor.close()
     except Exception as e:
@@ -344,7 +343,7 @@ def get_or_create_log_type_id(cursor, log_type):
     return int(cursor.fetchone()[0])
 
 def _sqlserver_nvarch_hash(msg: str) -> bytes:
-    """Compute SHA-256 like SQL Server HASHBYTES('SHA2_256', NVARCHAR). NVARCHAR uses UCS-2/UTF-16LE."""
+    """SHA-256 of NVARCHAR (UTF-16LE)."""
     return hashlib.sha256(msg.encode('utf-16le')).digest()
 
 def send_batch_to_sql_server():
@@ -359,14 +358,13 @@ def send_batch_to_sql_server():
     try:
         cursor = db_connection.cursor()
 
-        # We'll collect enriched records with the dim IDs we need
+    # Enrich with dim IDs
         enriched = []
-        # Unique keys we will check in DB for existence (only non-audit)
-        # We use message_hash bytes to leverage index and avoid HASHBYTES on parameters.
+    # Keys to check (non-audit); use bytes hash
         keys_to_check = []       # list of (dt_id, log_type_id, log_level, message_hash_bytes)
         keys_seen = set()
 
-        # First: compute/get all dim IDs (datetime, server, actor, log_type)
+    # First: resolve dim IDs
         for rec in batch_to_send:
             try:
                 dt_id = get_or_create_datetime_id(cursor, rec['event_datetime'])
@@ -396,7 +394,7 @@ def send_batch_to_sql_server():
             except Exception as row_error:
                 print(f"[!] FAILED preparing one row (dim lookups): {row_error}")
 
-        # If there are keys to check, query DB once (chunk if too many)
+    # Check existing (chunked)
         existing_keys = set()
         if keys_to_check:
             CHUNK = 200
@@ -412,7 +410,7 @@ def send_batch_to_sql_server():
                 for row in cursor.fetchall():
                     existing_keys.add((row[0], row[1], row[2], bytes(row[3])))
 
-        # Now do updates / inserts
+    # Upsert
         insert_query = """
             INSERT INTO fact_logs (datetime_id, server_id, actor_id, log_type_id, log_level, message)
             VALUES (?, ?, ?, ?, ?, ?);
@@ -430,7 +428,7 @@ def send_batch_to_sql_server():
             try:
                 key = (rec['dt_id'], rec['log_type_id'], rec['log_level'], rec['message_hash'])
                 if not rec['orig_log_type'].upper().startswith("AUDIT") and key in existing_keys:
-                    # Key existed before this batch -> update its server_id
+                    # Existing -> update server_id
                     cursor.execute(update_query, (
                         rec['srv_id'],
                         rec['dt_id'], rec['log_type_id'], rec['log_level'],
@@ -438,7 +436,7 @@ def send_batch_to_sql_server():
                     ))
                     update_count += cursor.rowcount if cursor.rowcount is not None else 1
                 else:
-                    # Insert new row
+                    # Insert
                     cursor.execute(insert_query, (
                         rec['dt_id'], rec['srv_id'], rec['actor_id'],
                         rec['log_type_id'], rec['log_level'], rec['message']
@@ -450,9 +448,9 @@ def send_batch_to_sql_server():
 
         db_connection.commit()
         if insert_count > 0:
-            print(f"[*] Inserted {insert_count} new log(s) into fact_logs.")
+            print(f"[*] Inserted {insert_count} logs.")
         if update_count > 0:
-            print(f"[*] Updated server_id for {update_count} existing log(s).")
+            print(f"[*] Updated server_id for {update_count} logs.")
 
     except Exception as e:
         print(f"[!] A general error occurred during batch insertion: {e}")

@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  # Enhanced RabbitMQ with clustering support
+  # RabbitMQ + UI
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: rabbitmq
@@ -20,7 +20,7 @@ services:
       timeout: 10s
       retries: 5
 
-  # Enhanced SQL Server with backup configuration
+  # SQL Server
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2019-latest
     container_name: sqlserver
@@ -41,7 +41,7 @@ services:
       timeout: 10s
       retries: 5
 
-  # Enhanced Backend with resource limits
+  # Backend API
   backend:
     build: 
       context: ./dynamic-db-connector
@@ -66,9 +66,9 @@ services:
       rabbitmq:
         condition: service_healthy
     volumes:
-      - "${LOG_MOUNT_PATH:-C:/app}:/host_oracle:ro"
-      - "${MYSQL_MOUNT_PATH:-C:/xampp}:/host_mysql/xampp:ro"
-      - "${POSTGRES_MOUNT_PATH:-C:/temp/postgresql_logs}:/host_postgres/logs:ro"
+      - "${LOG_MOUNT_PATH:-C:/app}:/host_oracle:ro" # logs
+      - "${MYSQL_MOUNT_PATH:-C:/xampp}:/host_mysql/xampp:ro" # mysql logs
+      - "${POSTGRES_MOUNT_PATH:-C:/temp/postgresql_logs}:/host_postgres/logs:ro" # pg logs
     deploy:
       resources:
         limits:
@@ -80,7 +80,7 @@ services:
       timeout: 10s
       retries: 5
 
-  # Enhanced Frontend with Nginx optimizations
+  # Frontend (Nginx)
   frontend:
     build:
       context: ./frontend
@@ -97,7 +97,7 @@ services:
           memory: 256MB
           cpus: '0.2'
 
-  # Enhanced Log Consumer with better resource management
+  # Log consumer
   log-consumer:
     build: ./python-scripts/log_consumer
     container_name: log-consumer
@@ -122,7 +122,7 @@ services:
           memory: 512MB
           cpus: '0.3'
 
-  # Enhanced Model API with resource limits
+  # Model API
   model-api:
     build: ./python-scripts/model_api
     container_name: model-api
@@ -145,7 +145,7 @@ services:
           memory: 2GB
           cpus: '1.0'
 
-  # Enhanced Mistral AI with persistent models
+  # Mistral (Ollama)
   mistral-ai:
     image: ollama/ollama:latest
     container_name: mistral-ai
@@ -168,7 +168,7 @@ services:
       retries: 5
       start_period: 60s
 
-  # Enhanced Adminer with custom theme
+  # Adminer
   adminer:
     image: adminer
     container_name: adminer
@@ -181,7 +181,7 @@ services:
       sqlserver:
         condition: service_healthy
 
-  # Redis for caching (optional)
+  # Redis (cache)
   redis:
     image: redis:7-alpine
     container_name: redis

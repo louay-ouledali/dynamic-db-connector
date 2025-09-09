@@ -1,9 +1,9 @@
 FROM python:3.11-slim
 
-# Avoid interactive prompts during build
+# noninteractive
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Base build tools and unixODBC
+# base tools + unixODBC
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         gcc \
@@ -12,7 +12,7 @@ RUN apt-get update && \
         unixodbc && \
     rm -rf /var/lib/apt/lists/*
 
-# --- FIXED Microsoft ODBC Driver 17 install (using modern gpg approach) ---
+# ODBC17 (modern gpg)
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         curl \
@@ -21,7 +21,7 @@ RUN apt-get update && \
         gnupg \
         lsb-release && \
     \
-    # Purge old ODBC packages before adding Microsoft repo
+    # clean old odbc
     dpkg --remove --force-remove-reinstreq libodbc1 odbcinst odbcinst1debian2 || true && \
     apt-get purge -y \
         unixodbc \
@@ -31,11 +31,11 @@ RUN apt-get update && \
         odbcinst1debian2 || true && \
     apt-get autoremove -y && \
     \
-    # Ensure dpkg is in a clean state
+    # dpkg clean state
     dpkg --configure -a || true && \
     apt-get install -f -y && \
     \
-    # Add Microsoft repo using modern approach (no apt-key)
+    # add ms repo (no apt-key)
     curl -sSL https://packages.microsoft.com/keys/microsoft.asc | \
         gpg --dearmor | \
         tee /etc/apt/trusted.gpg.d/microsoft.gpg > /dev/null && \
@@ -48,11 +48,11 @@ RUN apt-get update && \
         unixodbc && \
     rm -rf /var/lib/apt/lists/*
 
-# Copy application code
+# app code
 WORKDIR /app
 COPY . /app
 
-# Install Python dependencies with enhanced timeout and retry settings
+# pip deps (timeouts)
 RUN pip install --upgrade pip && \
     pip install --no-cache-dir \
         --timeout 600 \
@@ -63,12 +63,12 @@ RUN pip install --upgrade pip && \
         --trusted-host files.pythonhosted.org \
         -r requirements.txt
 
-# Download NLTK data with timeout handling
+# NLTK data
 RUN python -c "import ssl; ssl._create_default_https_context = ssl._create_unverified_context" && \
     python -m nltk.downloader stopwords punkt wordnet averaged_perceptron_tagger
 
-# Install additional tools for debugging
+# extras
 RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 
-# Start enhanced application
+# run
 CMD ["python", "enhanced_model_api_fixed.py"]
