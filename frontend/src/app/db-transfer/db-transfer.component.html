@@ -1,0 +1,200 @@
+<div class="transfer-card" *ngIf="connections?.length">
+  <h2>Database Transfer</h2>
+  <div class="grid">
+    <div class="form-field">
+      <label for="source-select" class="required">Source Connection</label>
+      <select id="source-select" [(ngModel)]="source" (change)="onSourceChange()" [class.error]="showValidation && !source">
+        <option [ngValue]="null">-- Select source database --</option>
+        <option *ngFor="let c of connections" [ngValue]="c.identifier">
+          {{c.identifier}} ({{c.connectorType}}) 
+          <span class="status-indicator" [class.connected]="c.status === 'CONNECTED'" [class.disconnected]="c.status !== 'CONNECTED'">
+            {{c.status}}
+          </span>
+        </option>
+      </select>
+      <div class="validation-error" *ngIf="showValidation && !source">Please select a source connection</div>
+    </div>
+    <div class="form-field">
+      <label for="target-select" class="required">Target Connection</label>
+      <select id="target-select" [(ngModel)]="target" [class.error]="showValidation && !target">
+        <option [ngValue]="null">-- Select target database --</option>
+        <option *ngFor="let c of connections" [ngValue]="c.identifier" [disabled]="c.identifier===source">
+          {{c.identifier}} ({{c.connectorType}})
+          <span class="status-indicator" [class.connected]="c.status === 'CONNECTED'" [class.disconnected]="c.status !== 'CONNECTED'">
+            {{c.status}}
+          </span>
+        </option>
+      </select>
+      <div class="validation-error" *ngIf="showValidation && !target">Please select a target connection</div>
+      <div class="validation-error" *ngIf="showValidation && target === source">Source and target must be different</div>
+    </div>
+  </div>
+
+  <div class="editor">
+    <div class="form-field">
+      <label for="select-sql" class="required">Source SELECT Query</label>
+      <textarea id="select-sql" [(ngModel)]="selectSql" placeholder="SELECT * FROM table_name WHERE condition..." rows="6" [class.error]="showValidation && !selectSql"></textarea>
+      <div class="validation-error" *ngIf="showValidation && !selectSql">Please enter a SELECT query</div>
+      <div class="validation-error" *ngIf="showValidation && selectSql && !isValidSelectQuery(selectSql)">
+        {{validateSelectQuery(selectSql).error}}
+      </div>
+      <div class="validation-error" *ngIf="previewError">
+        <strong>{{previewError.message}}</strong>
+        <div *ngIf="previewError.details" class="error-details">{{previewError.details}}</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" (click)="preview()" [disabled]="!source || !selectSql">
+        <span *ngIf="previewLoading">⏳</span>
+        <span *ngIf="!previewLoading">👀</span>
+        Preview Data
+      </button>
+      <span class="hint">Max {{previewLimit}} rows for preview</span>
+      <span class="batch-info">⚡ Batch size: {{batchSize}} rows</span>
+    </div>
+  </div>
+
+  <div *ngIf="previewRows?.length" class="preview">
+    <div class="toolbar">
+  <!-- config -->
+      <div class="config-section">
+        <div class="form-field">
+          <label for="target-table" class="required">Target Table Name</label>
+          <div class="input-with-button">
+            <input id="target-table" type="text" [(ngModel)]="targetTable" placeholder="e.g., customer_data" [class.error]="showValidation && !targetTable" />
+            <button class="btn-inline" (click)="suggestTargetTable()" [disabled]="!selectSql" title="Auto-suggest table name from query">
+              <span>✨</span>
+            </button>
+          </div>
+          <div class="validation-error" *ngIf="showValidation && !targetTable">Please enter a target table name</div>
+        </div>
+        
+        <div class="form-field">
+          <label for="transfer-mode">Transfer Mode</label>
+          <select id="transfer-mode" [(ngModel)]="mode">
+            <option value="APPEND">📝 Append to existing data</option>
+            <option value="TRUNCATE">🗑️ Replace all data (truncate first)</option>
+          </select>
+        </div>
+      </div>
+
+  <!-- actions -->
+      <div class="actions-section">
+        <div class="form-field">
+          <label for="ddl-engine">DDL Engine</label>
+          <select id="ddl-engine" [(ngModel)]="ddlEngine">
+            <option value="mysql">🐬 MySQL</option>
+            <option value="postgres">🐘 PostgreSQL</option>
+            <option value="sqlserver">🗄️ SQL Server</option>
+            <option value="oracle">🏛️ Oracle</option>
+            <option value="h2">⚡ H2</option>
+          </select>
+        </div>
+        
+        <div class="button-group">
+          <button class="btn secondary" (click)="checkTableExists()" [disabled]="!target || !targetTable" title="Check if table exists on target">
+            <span *ngIf="tableCheckLoading" class="loading-spinner"></span>
+            <span *ngIf="!tableCheckLoading">🔍</span>
+            Check Table
+          </button>
+      <button class="btn secondary" (click)="openDdl()" [disabled]="!targetTable" title="Generate CREATE TABLE statement">
+            📋 Create Table
+          </button>
+
+          <button class="btn primary large" (click)="transfer()" [disabled]="!canStart" title="Start the data transfer process">
+            <span *ngIf="transferStarting" class="loading-spinner"></span>
+            <span *ngIf="!transferStarting">🚀</span>
+            Start Transfer
+          </button>
+        </div>
+      </div>
+
+  <!-- errors -->
+      <div class="validation-error" *ngIf="transferError">
+        <strong>{{transferError.message}}</strong>
+        <div *ngIf="transferError.details" class="error-details">{{transferError.details}}</div>
+      </div>
+    </div>
+
+    <div class="map-panel">
+      <div class="map-actions">
+        <button class="btn small" (click)="includeAll(true)">Select all</button>
+        <button class="btn small" (click)="includeAll(false)">Deselect all</button>
+  <button class="btn small" (click)="resetMapping()">Reset mapping</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Include</th>
+            <th>Source</th>
+            <th>Target Name</th>
+            <th>Order</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let m of mapping; let i = index">
+            <td>{{i+1}}</td>
+            <td><input type="checkbox" [(ngModel)]="m.include" (ngModelChange)="onMappingChange()"></td>
+            <td>{{m.sourceName}}</td>
+            <td>
+              <input type="text" [(ngModel)]="m.targetName" (ngModelChange)="onMappingChange()">
+            </td>
+            <td>
+              <button class="btn small" (click)="moveUp(i)" [disabled]="i===0">↑</button>
+              <button class="btn small" (click)="moveDown(i)" [disabled]="i===mapping.length-1">↓</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  <div *ngIf="hasDuplicateTargets" class="msg error">Duplicate target column names detected. Please make them unique.</div>
+  <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th *ngFor="let col of columns">{{col}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of previewRows">
+            <td *ngFor="let col of columns">{{ r[col] }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="status" *ngIf="status">
+      <div>State: {{status.state}}</div>
+      <div>Processed: {{status.processed}} | Inserted: {{status.inserted}}</div>
+      <div *ngIf="status.error" class="msg error">{{status.error}}</div>
+    <button class="btn" (click)="cancelTransfer()" *ngIf="status.state==='RUNNING'">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div *ngIf="!connections?.length" class="empty">
+  <p>No connections configured yet. Add some in Connection Config.</p>
+  <a routerLink="/connection-config" class="link">Go to Connection Config</a>
+  </div>
+
+<div class="modal" *ngIf="ddlVisible">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>Create Table Statement ({{ddlEngine}})</h3>
+      <div class="modal-actions">
+        <button class="btn-modal" (click)="copyDdl()" [disabled]="!ddlSql" title="Copy CREATE TABLE statement to clipboard">
+          📋 Copy
+        </button>
+        <button class="btn-modal primary" (click)="applyDdlToTarget()" [disabled]="!ddlSql || !target" title="Execute CREATE TABLE statement on target database">
+          ⚡ Apply
+        </button>
+        <button class="btn-modal close" (click)="ddlVisible=false" title="Close modal">
+          ✕
+        </button>
+      </div>
+    </div>
+    <textarea readonly rows="10">{{ddlSql}}</textarea>
+  </div>
+</div>

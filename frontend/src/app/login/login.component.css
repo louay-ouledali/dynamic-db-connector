@@ -1,0 +1,44 @@
+/* src/app/login/login.component.css */
+.login-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: calc(100vh - 64px); /* Adjust for toolbar height */
+  background: linear-gradient(135deg, #0f0f1a 80%, #1a1a3e 100%);
+  padding: 20px;
+}
+
+.login-card {
+  max-width: 400px;
+  width: 100%;
+  padding: 20px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.login-card mat-card-title {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.full-width-input {
+  width: 100%;
+  margin-bottom: 15px;
+}
+
+.login-card button {
+  width: 100%;
+  padding: 10px;
+}
+
+.alert {
+  padding: 10px;
+  margin-bottom: 15px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.alert-danger {
+  color: #a94442;
+  background-color: #f2dede;
+  border-color: #ebccd1;
+}

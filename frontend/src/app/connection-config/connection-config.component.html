@@ -1,0 +1,205 @@
+<!-- src/app/connection-config/connection-config.component.html -->
+<div class="futuristic-card config-container">
+    <!-- Modal for Managed Connection Name -->
+    <div *ngIf="showNameModal" class="modal-backdrop">
+        <div class="modal-dialog">
+            <h2 class="futuristic-subheading">Enter Managed Connection Name</h2>
+            <input type="text" [(ngModel)]="managedConnectionName" class="futuristic-input" placeholder="Managed Connection Name" autofocus>
+            <div class="modal-actions">
+                <button class="futuristic-button primary-button" (click)="confirmAddDatabase()">Confirm</button>
+                <button class="futuristic-button secondary-button" (click)="cancelAddDatabase()">Cancel</button>
+            </div>
+        </div>
+    </div>
+    <h1 class="futuristic-heading">Connection Configuration</h1>
+    <p class="config-subtitle">Configure and manage database connections for monitoring and analytics</p>
+
+    <!-- Loading Indicator -->
+    <div *ngIf="loading" class="futuristic-loading-indicator">
+        <svg class="futuristic-spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <span class="futuristic-text-glow">Processing Data...</span>
+    </div>
+
+    <!-- Connection Form -->
+    <div class="futuristic-section form-section">
+        <h2 class="futuristic-subheading">Configure New Connection</h2>
+        <form [formGroup]="databaseConfigForm" (ngSubmit)="handleAddDatabase()" class="connection-form">
+            <!-- Form Grid Layout for better UX -->
+            <div class="form-grid">
+                <div class="form-group form-full-width">
+                    <label for="connectorType" class="futuristic-label">Connector Type</label>
+                    <select id="connectorType" class="futuristic-select" formControlName="connectorType">
+                        <option value="mysql">MySQL</option>
+                        <option value="postgresql">PostgreSQL</option>
+                        <option value="oracle">Oracle</option>
+                        <option value="h2">H2 (In-Memory)</option>
+                        <option value="sqlserver">SQL Server</option>
+                    </select>
+                    <div *ngIf="databaseConfigForm.get('connectorType')?.hasError('required') && databaseConfigForm.get('connectorType')?.touched" class="error-message">
+                        Connector type is required.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="host" class="futuristic-label">Host</label>
+                    <input type="text" id="host" class="futuristic-input" formControlName="host" placeholder="e.g., localhost, 192.168.1.100">
+                    <div *ngIf="databaseConfigForm.get('host')?.hasError('required') && databaseConfigForm.get('host')?.touched" class="error-message">
+                        Host is required.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="port" class="futuristic-label">Port</label>
+                    <input type="number" id="port" class="futuristic-input" formControlName="port" placeholder="e.g., 3306">
+                    <div *ngIf="databaseConfigForm.get('port')?.hasError('required') && databaseConfigForm.get('port')?.touched" class="error-message">
+                        Port is required.
+                    </div>
+                    <div *ngIf="databaseConfigForm.get('port')?.hasError('min') && databaseConfigForm.get('port')?.touched" class="error-message">
+                        Port must be a positive number.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="username" class="futuristic-label">Username</label>
+                    <input type="text" id="username" class="futuristic-input" formControlName="username" placeholder="Database username">
+                    <div *ngIf="databaseConfigForm.get('username')?.hasError('required') && databaseConfigForm.get('username')?.touched" class="error-message">
+                        Username is required.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password" class="futuristic-label">Password (Optional)</label>
+                    <input type="password" id="password" class="futuristic-input" formControlName="password" placeholder="Database password">
+                </div>
+            </div>
+
+            <!-- Conditional Fields based on Connector Type -->
+            <ng-container [ngSwitch]="databaseConfigForm.get('connectorType')?.value">
+                <!-- MySQL/PostgreSQL/H2/SQL Server -->
+                <div class="form-group" *ngSwitchCase="'mysql'">
+                    <label for="databaseName" class="futuristic-label">Database Name</label>
+                    <input type="text" id="databaseName" class="futuristic-input" formControlName="databaseName" placeholder="e.g., mydb">
+                    <div *ngIf="databaseConfigForm.get('databaseName')?.hasError('required') && databaseConfigForm.get('databaseName')?.touched" class="error-message">
+                        Database name is required for MySQL.
+                    </div>
+                </div>
+                <div class="form-group" *ngSwitchCase="'postgresql'">
+                    <label for="databaseName" class="futuristic-label">Database Name</label>
+                    <input type="text" id="databaseName" class="futuristic-input" formControlName="databaseName" placeholder="e.g., mydb">
+                    <div *ngIf="databaseConfigForm.get('databaseName')?.hasError('required') && databaseConfigForm.get('databaseName')?.touched" class="error-message">
+                        Database name is required for PostgreSQL.
+                    </div>
+                </div>
+                <div class="form-group" *ngSwitchCase="'h2'">
+                    <label for="databaseName" class="futuristic-label">Database Name (Optional for H2)</label>
+                    <input type="text" id="databaseName" class="futuristic-input" formControlName="databaseName" placeholder="e.g., testdb (optional)">
+                </div>
+                <div class="form-group" *ngSwitchCase="'sqlserver'">
+                    <label for="databaseName" class="futuristic-label">Database Name</label>
+                    <input type="text" id="databaseName" class="futuristic-input" formControlName="databaseName" placeholder="e.g., master">
+                    <div *ngIf="databaseConfigForm.get('databaseName')?.hasError('required') && databaseConfigForm.get('databaseName')?.touched" class="error-message">
+                        Database name is required for SQL Server.
+                    </div>
+                    <label for="instanceName" class="futuristic-label">Instance Name (Optional)</label>
+                    <input type="text" id="instanceName" class="futuristic-input" formControlName="instanceName" placeholder="e.g., SQLEXPRESS">
+                </div>
+
+                <!-- Oracle -->
+                <ng-container *ngSwitchCase="'oracle'">
+                    <div class="form-group">
+                        <label for="connectionType" class="futuristic-label">Connection Type</label>
+                        <select id="connectionType" class="futuristic-select" formControlName="connectionType">
+                            <option value="service">Service Name</option>
+                            <option value="sid">SID</option>
+                        </select>
+                        <div *ngIf="databaseConfigForm.get('connectionType')?.hasError('required') && databaseConfigForm.get('connectionType')?.touched" class="error-message">
+                            Connection type is required for Oracle.
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="sidOrServiceName" class="futuristic-label">SID or Service Name</label>
+                        <input type="text" id="sidOrServiceName" class="futuristic-input" formControlName="sidOrServiceName" placeholder="e.g., XE, ORCL, PDBORCL">
+                        <div *ngIf="databaseConfigForm.get('sidOrServiceName')?.hasError('required') && databaseConfigForm.get('sidOrServiceName')?.touched" class="error-message">
+                            SID or Service Name is required for Oracle.
+                        </div>
+                    </div>
+                </ng-container>
+            </ng-container>
+
+            <!-- MOVED AND RENAMED -->
+            <div class="form-group">
+                <label for="serverLogFilePath" class="futuristic-label">Server Log File Path (Optional)</label>
+                <input type="text" id="serverLogFilePath" class="futuristic-input" formControlName="serverLogFilePath" placeholder="C:\Program Files\PostgreSQL\17\data\log\postgresql-2025-07-28_084432.log">
+                <small class="form-hint" *ngIf="!translatedPath || translatedPath === databaseConfigForm.get('serverLogFilePath')?.value">
+                    💡 Example: <strong>C:\Program Files\PostgreSQL\17\data\log\postgresql-*</strong> → <strong>/host_postgres/logs/postgresql-*</strong>
+                </small>
+                <small class="form-hint translation-hint" *ngIf="translatedPath && translatedPath !== databaseConfigForm.get('serverLogFilePath')?.value">
+                    🔄 <strong>Translates to:</strong> {{ translatedPath }}
+                </small>
+            </div>
+
+            <div class="futuristic-checkbox-group">
+                <input type="checkbox" id="useSshTunnel" class="futuristic-checkbox" formControlName="useSshTunnel">
+                <label for="useSshTunnel" class="futuristic-checkbox-label">Use SSH Tunnel</label>
+            </div>
+
+            <!-- Only show SSH details if useSshTunnel is true -->
+            <div *ngIf="showSshDetails" class="futuristic-section ssh-details-panel">
+                <h3 class="futuristic-subheading">SSH Tunnel Details</h3>
+                <div class="form-group">
+                    <label for="sshHost" class="futuristic-label">SSH Host</label>
+                    <input type="text" id="sshHost" class="futuristic-input" formControlName="sshHost" placeholder="e.g., your-ssh-server.com">
+                    <div *ngIf="databaseConfigForm.get('sshHost')?.hasError('required') && databaseConfigForm.get('sshHost')?.touched" class="error-message">
+                        SSH Host is required.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="sshPort" class="futuristic-label">SSH Port</label>
+                    <input type="number" id="sshPort" class="futuristic-input" formControlName="sshPort" placeholder="e.g., 22">
+                    <div *ngIf="databaseConfigForm.get('sshPort')?.hasError('required') && databaseConfigForm.get('sshPort')?.touched" class="error-message">
+                        SSH Port is required.
+                    </div>
+                    <div *ngIf="databaseConfigForm.get('sshPort')?.hasError('min') && databaseConfigForm.get('sshPort')?.touched" class="error-message">
+                        SSH Port must be a positive number.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="sshUsername" class="futuristic-label">SSH Username</label>
+                    <input type="text" id="sshUsername" class="futuristic-input" formControlName="sshUsername" placeholder="SSH username">
+                    <div *ngIf="databaseConfigForm.get('sshUsername')?.hasError('required') && databaseConfigForm.get('sshUsername')?.touched" class="error-message">
+                        SSH Username is required.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="sshPassword" class="futuristic-label">SSH Password (Optional)</label>
+                    <input type="password" id="sshPassword" class="futuristic-input" formControlName="sshPassword" placeholder="SSH password">
+                </div>
+
+                <div class="form-group">
+                    <label for="sshPrivateKeyPath" class="futuristic-label">SSH Private Key Path (Optional)</label>
+                    <input type="text" id="sshPrivateKeyPath" class="futuristic-input" formControlName="sshPrivateKeyPath" placeholder="e.g., /home/user/.ssh/id_rsa">
+                </div>
+
+                <div class="form-group">
+                    <label for="sshPassphrase" class="futuristic-label">SSH Passphrase (Optional)</label>
+                    <input type="password" id="sshPassphrase" class="futuristic-input" formControlName="sshPassphrase" placeholder="Passphrase for private key">
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="button" (click)="handleTestConnection()" [disabled]="databaseConfigForm.invalid || loading" class="futuristic-button secondary-button">
+                    <span class="button-icon">🔍</span> Test Connection
+                </button>
+                <button type="submit" [disabled]="databaseConfigForm.invalid || loading" class="futuristic-button primary-button">
+                    <span class="button-icon">✚</span> Add to Managed
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

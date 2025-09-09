@@ -1,0 +1,131 @@
+.insights-powerbi {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 120px);
+  width: 100%;
+}
+
+.insights-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.insights-powerbi h2 {
+  margin-bottom: 0;
+}
+
+.refresh-button {
+  background-color: #00e6e6;
+  color: #0f0f1a;
+  border: none;
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.3s ease;
+  box-shadow: 0 0 8px rgba(0, 230, 230, 0.4);
+}
+
+.refresh-button:hover {
+  background-color: #00b3b3;
+  box-shadow: 0 0 12px rgba(0, 230, 230, 0.6);
+}
+
+.refresh-icon {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* CSS to hide PowerBI navigation elements that might still appear */
+:host ::ng-deep .insights-powerbi iframe {
+  overflow: hidden;
+}
+
+:host ::ng-deep [class*="navigation"],
+:host ::ng-deep [id*="navigation"],
+:host ::ng-deep .navbar,
+:host ::ng-deep .footer,
+:host ::ng-deep footer,
+:host ::ng-deep .pbi-footer,
+:host ::ng-deep .pbi-toolbar,
+:host ::ng-deep .pbi-nav {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  height: 0 !important;
+}
+
+.powerbi-container {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 800px;
+  position: relative;
+  overflow: hidden;
+  background-color: transparent;
+  border-radius: 8px;
+  box-shadow: none;
+  display: block;
+}
+
+.powerbi-iframe-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* This negative margin trick can help hide footer elements */
+  margin-bottom: -50px;
+}
+
+.powerbi-container iframe {
+  width: 100%;
+  height: calc(100% + 50px); /* Compensate for negative margin */
+  min-height: 850px; /* Increased to account for margin */
+  border: none;
+  overflow: hidden;
+}
+
+/* Loading animation */
+.loading-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+}
+
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid rgba(0, 120, 212, 0.2);
+  border-radius: 50%;
+  border-top-color: #0078d4;
+  animation: spin 1s ease-in-out infinite;
+  margin-bottom: 1rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Error state */
+.error-container {
+  background: #fdeded;
+  color: #d83b01;
+  border: 1px solid #fde7e9;
+  border-radius: 4px;
+  padding: 1rem;
+  margin: 1rem 0;
+  text-align: center;
+}
+
+.error-message {
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+}

@@ -1,0 +1,108 @@
+<!-- user mgmt -->
+<div class="futuristic-card management-container">
+    <h1 class="futuristic-heading">User Management & Analytics</h1>
+
+    <!-- loading -->
+    <div *ngIf="loading" class="futuristic-loading-indicator">
+        <svg class="futuristic-spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <span class="futuristic-text-glow">Processing...</span>
+    </div>
+
+    <!-- visuals -->
+    <div class="futuristic-section">
+        <div class="dashboard-header">
+            <h2 class="futuristic-subheading">User Activity Dashboard</h2>
+            <button class="refresh-button" (click)="initializePowerBI()" *ngIf="powerBiUrl">
+                <span class="refresh-icon">↻</span> Refresh Dashboard
+            </button>
+        </div>
+        <!-- PowerBI -->
+        <div class="powerbi-container" *ngIf="powerBiUrl">
+            <div class="powerbi-iframe-wrapper">
+                <iframe 
+                    #powerbiIframe
+                    [src]="powerBiUrl"
+                    frameborder="0"
+                    width="100%" 
+                    height="100%"
+                    style="min-height: 500px; border: none; overflow: hidden;"
+                    allowFullScreen="true"
+                    scrolling="no"
+                    allow="geolocation *; microphone *; camera *; fullscreen *; encrypted-media *">
+                </iframe>
+            </div>
+        </div>
+        <!-- no PowerBI -->
+        <div class="placeholder-visual" *ngIf="!powerBiUrl">
+            <p>Analytics dashboard unavailable.</p>
+            <p>Please check Power BI configuration.</p>
+        </div>
+    </div>
+
+    <!-- users table -->
+    <div class="futuristic-section">
+        <h2 class="futuristic-subheading">User Accounts</h2>
+        <div class="futuristic-table-container">
+            <table class="futuristic-table">
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Roles</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let user of users">
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.roles.join(', ') }}</td>
+                        <td>
+                            <button (click)="handleDeleteUser(user.username)" 
+                                    class="futuristic-button remove-button"
+                                    [disabled]="user.username === 'admin'">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- add user -->
+    <div class="futuristic-section">
+        <h2 class="futuristic-subheading">Add New User</h2>
+        <form [formGroup]="addUserForm" (ngSubmit)="handleAddUser()" class="futuristic-form">
+            <div class="form-grid two-cols">
+                <div class="form-group">
+                    <label for="username" class="futuristic-label">Username</label>
+                    <input type="text" id="username" class="futuristic-input" formControlName="username">
+                </div>
+                <div class="form-group">
+                    <label for="password" class="futuristic-label">Password</label>
+                    <input type="password" id="password" class="futuristic-input" formControlName="password">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="futuristic-label">Roles</label>
+                <div class="futuristic-checkbox-group horizontal">
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="roleUser" class="futuristic-checkbox" formControlName="roleUser">
+                        <label for="roleUser" class="futuristic-checkbox-label">User</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="roleAdmin" class="futuristic-checkbox" formControlName="roleAdmin">
+                        <label for="roleAdmin" class="futuristic-checkbox-label">Admin</label>
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" [disabled]="addUserForm.invalid || loading" class="futuristic-button primary-button">
+                    Add User
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,236 @@
+/* styles */
+html, body {
+    font-family: 'Inter', sans-serif; /* Inter */
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    min-height: 100vh;
+    width: 100vw;
+    background-color: #0f0f1a !important; /* dark bg */
+    color: #e5e1e1; /* light text */
+    overflow-x: hidden; /* no x-scroll */
+}
+
+/* UI */
+
+.futuristic-card {
+    background-color: #0f0f1a; /* card bg */
+    border: 1px solid #3a3a5a; /* border */
+    border-radius: 12px; /* round */
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.1), 0 0 5px rgba(0, 255, 255, 0.05); /* glow */
+    padding: 30px;
+    margin-bottom: 30px;
+    color: #e0e0e0; /* Light text for contrast */
+}
+
+.futuristic-heading {
+    font-size: 2.5rem; /* big */
+    font-weight: 700;
+    text-align: center;
+    color: #00e6e6; /* cyan */
+    margin-bottom: 40px;
+    text-shadow: 0 0 10px rgba(0, 255, 255, 0.6); /* glow */
+}
+
+.futuristic-subheading {
+    font-size: 1.8rem;
+    font-weight: 600;
+    color: #00b3b3; /* darker cyan */
+    margin-bottom: 25px;
+    border-bottom: 2px solid #00e6e6; /* underline */
+    padding-bottom: 10px;
+}
+
+.futuristic-label {
+    display: block;
+    font-size: 0.95rem;
+    color: #a0a0a0;
+    margin-bottom: 8px;
+}
+
+.futuristic-input,
+.futuristic-textarea,
+.futuristic-select {
+    width: 100%;
+    padding: 12px 15px;
+    background-color: #2a2a4a; /* input bg */
+    border: 1px solid #5a5a7a; /* input border */
+    border-radius: 8px;
+    color: #e0e0e0;
+    font-size: 1rem;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    box-sizing: border-box; /* Ensure padding doesn't increase width */
+}
+
+.futuristic-input:focus,
+.futuristic-textarea:focus,
+.futuristic-select:focus {
+    outline: none;
+    border-color: #00e6e6; /* cyan focus */
+    box-shadow: 0 0 8px rgba(0, 255, 255, 0.6);
+}
+
+.futuristic-textarea {
+    resize: vertical; /* vertical only */
+    min-height: 120px;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+}
+
+.futuristic-button {
+    padding: 12px 25px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border: none;
+    position: relative;
+    overflow: hidden;
+    z-index: 1;
+}
+
+.futuristic-button:before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(45deg, rgba(0, 255, 255, 0.2), rgba(255, 0, 255, 0.2));
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.futuristic-button:hover:before {
+    opacity: 1;
+}
+
+.futuristic-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+/* buttons */
+.primary-button {
+    background-color: #00e6e6; /* cyan */
+    color: #0f0f1a; /* dark text */
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+}
+
+.primary-button:hover {
+    background-color: #00cccc;
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.8);
+}
+
+.secondary-button {
+    background-color: #3a3a5a; /* dark purple-gray */
+    color: #00e6e6; /* cyan text */
+    border: 1px solid #00e6e6; /* cyan border */
+}
+
+.secondary-button:hover {
+    background-color: #4a4a6a;
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+}
+
+/* layout */
+.input-group {
+    margin-bottom: 15px; /* spacing */
+}
+
+/* messages */
+.message-container {
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+    border-radius: 0.375rem;
+    font-weight: 600;
+    text-align: center;
+    border: 1px solid;
+}
+
+.message-success {
+    background-color: #003300;
+    color: #00ff00;
+    border-color: #00ff00;
+    box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+}
+
+.message-error {
+    background-color: #330000;
+    color: #ff0000;
+    border-color: #ff0000;
+    box-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+}
+
+.message-info {
+    background-color: #000033;
+    color: #00e6e6;
+    border-color: #00e6e6;
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+}
+
+/* loading */
+.futuristic-loading-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 25px;
+    color: #00e6e6;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.futuristic-spinner {
+    animation: spin 1s linear infinite;
+    margin-right: 15px;
+    height: 25px;
+    width: 25px;
+    color: currentColor;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.futuristic-text-glow {
+    text-shadow: 0 0 8px rgba(0, 255, 255, 0.6);
+}
+
+/* nav */
+.futuristic-nav-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 40px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #3a3a5a;
+}
+
+.nav-button {
+    background-color: #2a2a4a;
+    color: #00e6e6;
+    border: 1px solid #00e6e6;
+    text-decoration: none;
+    padding: 12px 25px;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 5px rgba(0, 255, 255, 0.3);
+}
+
+.nav-button:hover {
+    background-color: #3a3a5a;
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.6);
+}
+
+.nav-button.active-nav-button {
+    background-color: #00e6e6;
+    color: #0f0f1a;
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.8), inset 0 0 5px rgba(0, 255, 255, 0.8);
+    border-color: #00e6e6;
+}
+
+html, body { height: 100%; }
+body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }

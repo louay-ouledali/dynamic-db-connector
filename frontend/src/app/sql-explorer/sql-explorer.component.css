@@ -1,0 +1,23 @@
+/* Themed like DB Transfer */
+.transfer-card{background:#0f1420;color:#e6eef8;border:1px solid #24324a;border-radius:12px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.35)}
+.transfer-card h2{margin:0 0 16px;font-weight:600}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+label{display:block;font-size:.9rem;margin-bottom:6px;color:#9ab}
+select,textarea,input[type=text],input[type=number]{width:100%;background:#161d2e;color:#e6eef8;border:1px solid #2a3956;border-radius:8px;padding:10px;font-family:inherit}
+.editor{margin-top:16px}
+.actions{display:flex;align-items:center;gap:10px;margin-top:8px}
+.btn{background:#1f61ff;border:none;color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.hint{font-size:.85rem;color:#9ab}
+.toolbar{display:flex;gap:10px;align-items:center;margin:10px 0}
+.toolbar .spacer{flex:1}
+.primary{background:#00c2a8;border:none;color:#062521;padding:8px 14px;border-radius:8px;cursor:pointer}
+.table-wrapper{overflow:auto;border:1px solid #2a3956;border-radius:8px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px;border-bottom:1px solid #25324a}
+th{background:#0c1220;position:sticky;top:0}
+.msg{margin-top:12px;padding:10px;border-radius:8px}
+.msg.success{background:#0d2e24;color:#74ffd9;border:1px solid #145e4a}
+.msg.error{background:#2e0d0d;color:#ff9a9a;border:1px solid #5e1414}
+.empty{padding:30px;text-align:center;color:#9ab}
+.link{color:#1f61ff}

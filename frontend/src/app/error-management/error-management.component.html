@@ -1,0 +1,144 @@
+<section class="page">
+  <!-- PowerBI -->
+  <div class="dashboard-section" *ngIf="showDashboard && powerBiUrl">
+    <div class="dashboard-header">
+      <h2>Error Analytics Dashboard</h2>
+      <button class="btn secondary small" (click)="toggleDashboard()">
+        {{ showDashboard ? 'Hide Dashboard' : 'Show Dashboard' }}
+      </button>
+    </div>
+    <div class="powerbi-container">
+      <div class="powerbi-iframe-wrapper">
+        <iframe 
+          #powerbiIframe
+          [src]="powerBiUrl"
+          frameborder="0"
+          width="100%" 
+          height="100%"
+          style="min-height: 500px; border: none; overflow: hidden;"
+          allowFullScreen="true"
+          scrolling="no"
+          allow="geolocation *; microphone *; camera *; fullscreen *; encrypted-media *">
+        </iframe>
+      </div>
+    </div>
+  </div>
+
+  <header class="page-header">
+    <div class="header-row">
+      <h2>Errors</h2>
+      <button class="btn secondary small" *ngIf="powerBiUrl" (click)="toggleDashboard()">
+        {{ showDashboard ? 'Hide Dashboard' : 'Show Dashboard' }}
+      </button>
+    </div>
+    <div class="toolbar">
+      <div class="field">
+        <label>From</label>
+        <input type="datetime-local" [(ngModel)]="filter.from" />
+      </div>
+      <div class="field">
+        <label>To</label>
+        <input type="datetime-local" [(ngModel)]="filter.to" />
+      </div>
+      <div class="field grow">
+        <label>Search</label>
+        <input type="text" [(ngModel)]="filter.q" (keyup.enter)="applyFilters()" placeholder="Message contains..." />
+      </div>
+      <div class="field">
+        <label>Topic</label>
+        <select [(ngModel)]="filter.topicId" (ngModelChange)="onTopicChange($event)">
+          <option [ngValue]="null">All topics</option>
+          <option *ngFor="let t of topics" [ngValue]="t.topic_id">Topic {{t.topic_id}} {{t.mistral_title ? ('- ' + t.mistral_title) : ''}}</option>
+        </select>
+      </div>
+      <button class="btn secondary small" (click)="applyFilters()">Apply</button>
+      <button class="btn link" (click)="clearFilters()">Clear</button>
+
+      <div class="toolbar-spacer"></div>
+      <button
+        class="btn primary small run-analysis-btn"
+        (click)="runModelAnalysis()"
+        [disabled]="isAnalyzing"
+        aria-label="Run AI Analysis"
+        [title]="isAnalyzing ? 'Analyzing…' : 'Run AI Analysis'">
+        <span *ngIf="isAnalyzing" class="spinner" aria-hidden="true"></span>
+        <span *ngIf="!isAnalyzing" class="icon" aria-hidden="true">⚡</span>
+        <span>{{ isAnalyzing ? 'Analyzing…' : 'Run AI Analysis' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="content">
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="logs-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Topic</th>
+              <th>Server</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of items"
+                [class.selected]="selectedRow === row"
+                class="clickable"
+                (click)="onSelectRow(row)">
+              <td class="timestamp">{{formatTimestamp(row.timestamp)}}</td>
+              <td>
+                <span *ngIf="row.topic_id" class="topic-badge">Topic {{row.topic_id}}</span>
+                <span *ngIf="!row.topic_id" class="no-topic">Unclassified</span>
+              </td>
+              <td class="server">{{row.server_type}}</td>
+              <td class="message" [title]="row.message">{{truncateMessage(row.message, 120)}}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination" *ngIf="total > pageSize">
+        <button class="btn secondary" (click)="prevPage()" [disabled]="page === 1">Previous</button>
+        <span class="page-info">Page {{page}} / {{totalPages}}</span>
+        <span class="total-info">{{total}} total</span>
+        <button class="btn secondary" (click)="nextPage()" [disabled]="page >= totalPages">Next</button>
+      </div>
+
+      <div class="empty-logs-state" *ngIf="!loading && (!items || items.length === 0)">
+        <div class="empty-icon">📋</div>
+        <h3>No Error Logs Found</h3>
+        <p>Try different dates or keywords.</p>
+      </div>
+    </div>
+
+  <!-- chat -->
+    <button class="chat-fab" (click)="chatOpen = !chatOpen" title="Toggle AI chat">💬</button>
+    <div class="chat-float" *ngIf="chatOpen">
+      <div class="chat-header">
+        <h3>AI Assistant</h3>
+        <div class="chat-controls">
+          <label class="stream-toggle">
+            <input type="checkbox" [(ngModel)]="streamEnabled" />
+            <span>Stream</span>
+          </label>
+          <button class="btn-close" (click)="closeChat()">✕</button>
+        </div>
+      </div>
+      <div class="chat-messages" #chatMessagesContainer>
+        <div *ngIf="!selectedRow" class="message assistant">
+          <div class="message-content">Select an error row to provide context, then ask your question.</div>
+        </div>
+        <div *ngFor="let msg of chatMessages" class="message" [class.user]="msg.role==='user'" [class.assistant]="msg.role==='assistant'">
+          <div class="message-content">{{msg.text}}</div>
+        </div>
+        <div *ngIf="isChatLoading" class="message assistant">
+          <div class="message-content typing">AI is thinking...</div>
+        </div>
+      </div>
+      <div class="chat-input-area">
+        <input type="text" [(ngModel)]="chatInput" (keydown.enter)="sendChatMessage()" placeholder="Ask about this error..." />
+        <button class="btn primary" (click)="sendChatMessage()" [disabled]="!chatInput.trim() || isChatLoading">Send</button>
+      </div>
+    </div>
+  </div>
+</section>

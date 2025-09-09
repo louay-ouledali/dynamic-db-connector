@@ -1,0 +1,205 @@
+/* src/app/user-management/user-management.component.css */
+
+.management-container {
+    max-width: 1200px;
+    margin: 20px auto;
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+}
+
+.placeholder-visual {
+    border: 2px dashed #3a3a5a;
+    border-radius: 8px;
+    padding: 40px;
+    text-align: center;
+    color: #a0a0a0;
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: #1a1a3e;
+}
+
+.placeholder-visual p {
+    margin: 5px 0;
+    font-size: 1.2rem;
+}
+
+.dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.powerbi-container {
+    width: 100%;
+    height: 500px;
+    min-height: 500px;
+    position: relative;
+    overflow: hidden;
+    background-color: transparent;
+    border-radius: 8px;
+    box-shadow: none;
+    display: block;
+}
+
+.powerbi-iframe-wrapper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    /* This negative margin trick can help hide footer elements */
+    margin-bottom: -50px;
+}
+
+.powerbi-container iframe {
+    width: 100%;
+    height: calc(100% + 50px); /* Compensate for negative margin */
+    min-height: 550px; /* Increased to account for margin */
+    border: none;
+    overflow: hidden;
+}
+
+/* Hide PowerBI navigation elements that might still appear */
+:host ::ng-deep .powerbi-container iframe {
+    overflow: hidden;
+}
+
+:host ::ng-deep [class*="navigation"],
+:host ::ng-deep [id*="navigation"],
+:host ::ng-deep .navbar,
+:host ::ng-deep .footer,
+:host ::ng-deep footer,
+:host ::ng-deep .pbi-footer,
+:host ::ng-deep .pbi-toolbar,
+:host ::ng-deep .pbi-nav {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    height: 0 !important;
+}
+
+.refresh-button {
+    background-color: #00e6e6;
+    color: #0f0f1a;
+    border: none;
+    border-radius: 4px;
+    padding: 8px 12px;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 8px rgba(0, 230, 230, 0.4);
+}
+
+.refresh-button:hover {
+    background-color: #00b3b3;
+    box-shadow: 0 0 12px rgba(0, 230, 230, 0.6);
+}
+
+.refresh-icon {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.hint {
+    color: #7dd3fc;
+    font-size: 0.85rem;
+    opacity: 0.8;
+}
+
+/* Form and Table Styles */
+.futuristic-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.form-grid {
+    display: grid;
+    gap: 20px;
+}
+
+.form-grid.two-cols {
+    grid-template-columns: 1fr 1fr;
+}
+
+.futuristic-checkbox-group.horizontal {
+    display: flex;
+    gap: 25px;
+    align-items: center;
+}
+
+.checkbox-item {
+    display: flex;
+    align-items: center;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* Table Styles from dashboard.css for consistency */
+.futuristic-table-container {
+    overflow-x: auto;
+    border-radius: 8px;
+    border: 1px solid #3a3a5a;
+}
+
+.futuristic-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.futuristic-table th,
+.futuristic-table td {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid #2a2a4a;
+}
+
+.futuristic-table th {
+    background-color: #1a1a3e;
+    color: #00e6e6;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.futuristic-table tbody tr {
+    background-color: #0f0f1a;
+    transition: background-color 0.3s ease;
+}
+
+.futuristic-table tbody tr:hover {
+    background-color: #1a1a3e;
+}
+
+.remove-button {
+    background-color: #cc0000;
+    color: #fff;
+}
+
+.remove-button:hover {
+    background-color: #990000;
+}
+
+.remove-button:disabled {
+    background-color: #5a5a7a;
+    cursor: not-allowed;
+    border: none;
+    box-shadow: none;
+}

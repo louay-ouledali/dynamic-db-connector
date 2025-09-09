@@ -1,0 +1,25 @@
+<div class="shell">
+  <aside class="side">
+    <div class="brand">Dynamic DB</div>
+    <nav>
+      <div class="user-row" *ngIf="username">
+        <span class="user-chip">{{ username }}</span>
+      </div>
+      <a routerLink="/dashboard" routerLinkActive="active">DB Status</a>
+      <a routerLink="/connection-config" routerLinkActive="active">Connection Config</a>
+      <a routerLink="/insights" routerLinkActive="active">Insights</a>
+  <a routerLink="/sql-explorer" routerLinkActive="active">SQL Explorer</a>
+      <div class="divider"></div>
+      <ng-container *appHasRole="'ROLE_ADMIN'">
+        <a routerLink="/user-management" routerLinkActive="active">Users</a>
+        <a routerLink="/error-management" routerLinkActive="active">Errors</a>
+  <a routerLink="/db-transfer" routerLinkActive="active">DB Transfer</a>
+      </ng-container>
+      <div class="divider"></div>
+      <button class="linkish" (click)="logout()">Logout</button>
+    </nav>
+  </aside>
+  <main class="main">
+    <router-outlet></router-outlet>
+  </main>
+</div>

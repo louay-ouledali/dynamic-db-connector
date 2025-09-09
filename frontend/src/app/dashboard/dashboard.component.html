@@ -1,0 +1,180 @@
+<!-- dashboard -->
+<div class="futuristic-card dashboard-container">
+    <!-- log modal -->
+    <div *ngIf="showLogModal" class="modal-backdrop" (click)="closeLogModal()">
+        <div class="modal-dialog log-modal" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <h2 class="futuristic-subheading">{{ logModalTitle }}</h2>
+                <button class="futuristic-button close-button" (click)="closeLogModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <pre class="log-content">{{ logModalContent }}</pre>
+            </div>
+        </div>
+    </div>
+
+    <h1 class="futuristic-heading">Database Status Monitor</h1>
+    <p class="dashboard-subtitle">Real-time monitoring and status of all connected database systems</p>
+
+    <!-- loading -->
+    <div *ngIf="loading" class="futuristic-loading-indicator">
+        <svg class="futuristic-spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <span class="futuristic-text-glow">Processing Data...</span>
+    </div>
+
+    <!-- controls -->
+    <div class="futuristic-section controls-section">
+        <h2 class="futuristic-subheading">Monitoring Controls</h2>
+        <div class="controls-grid">
+            <button (click)="fetchDatabaseStatuses()" [disabled]="loading"
+                    class="futuristic-button primary-button">
+                <span class="button-icon">↻</span> Refresh Statuses
+            </button>
+            <!-- logs (admin) -->
+            <button *ngIf="isAdminUser" (click)="handleGetAllServerLogs()" [disabled]="loading" class="futuristic-button primary-button">
+                <span class="button-icon">📋</span> Get All Server Logs
+            </button>
+            <div class="form-group">
+                <label for="alertEmail" class="futuristic-label">Alert Recipient Email:</label>
+                <div class="input-with-icon">
+                    <span class="input-icon">✉️</span>
+                    <input type="email" id="alertEmail" class="futuristic-input" [(ngModel)]="alertRecipientEmail"
+                        placeholder="email@example.com" />
+                </div>
+            </div>
+        </div>
+
+        <!-- auto-check -->
+        <div class="auto-check-controls">
+            <div class="monitoring-status-container">
+                <div class="status-circle" [ngClass]="{'active': isAutoChecking}"></div>
+                <div class="status-details">
+                    <span class="status-label">Monitoring Status:</span>
+                    <span class="status-value" [ngClass]="{'status-active': isAutoChecking, 'status-inactive': !isAutoChecking}">
+                        {{ isAutoChecking ? 'Active' : 'Inactive' }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="form-group">
+                    <label for="autoCheckInterval" class="futuristic-label">Check Interval (seconds):</label>
+                    <div class="input-with-icon">
+                        <span class="input-icon">⏱️</span>
+                        <input type="number" id="autoCheckInterval" class="futuristic-input small-input" [(ngModel)]="autoCheckIntervalSeconds"
+                            min="1" />
+                    </div>
+                </div>
+                <div class="button-group">
+                    <button (click)="startAutoCheck()" [disabled]="loading || isAutoChecking"
+                            class="futuristic-button secondary-button">
+                        <span class="button-icon">▶️</span> Start Monitoring
+                    </button>
+                    <button (click)="stopAutoCheck()" [disabled]="loading || !isAutoChecking"
+                            class="futuristic-button secondary-button">
+                        <span class="button-icon">⏹️</span> Stop Monitoring
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- status table -->
+    <div class="futuristic-section table-section">
+        <h2 class="futuristic-subheading">Database Status Overview</h2>
+        <div class="futuristic-table-container">
+            <table class="futuristic-table">
+                <thead>
+                    <tr>
+                        <th>Identifier</th>
+                        <th>Type</th>
+                        <th>Host:Port</th>
+                        <th>DB/SID/Instance</th>
+                        <th>SSH</th>
+                        <th>Status</th>
+                        <th>Last Checked</th>
+                        <th>Error</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngIf="databaseStatuses.length === 0">
+                        <td colspan="9" class="no-data-message">
+                            No managed databases found. Add connections on the "Connection Config" page.
+                        </td>
+                    </tr>
+                    <tr *ngFor="let db of databaseStatuses" [ngClass]="{'row-disconnected': db.status === 'DISCONNECTED', 'row-connected': db.status === 'CONNECTED'}">
+                        <td>{{ db.identifier }}</td>
+                        <td>{{ db.connectorType | uppercase }}</td>
+                        <td>{{ db.host }}:{{ db.port }}</td>
+                        <td>
+                            {{ db.databaseName || db.sidOrServiceName || db.instanceName || '-' }}
+                        </td>
+                        <td>
+                            <span [ngClass]="{'status-active': db.useSshTunnel, 'status-inactive': !db.useSshTunnel}">{{ db.useSshTunnel ? 'Yes' : 'No' }}</span>
+                        </td>
+                        <td class="status-cell"
+                            [ngClass]="{
+                                'status-connected': db.status === 'CONNECTED',
+                                'status-disconnected': db.status === 'DISCONNECTED',
+                                'status-unknown': db.status === 'UNKNOWN'
+                            }">
+                            {{ db.status }}
+                        </td>
+                        <td>{{ db.lastCheckTime }}</td>
+                        <td class="error-cell">
+                            {{ db.lastErrorMessage || '-' }}
+                        </td>
+                        <td class="action-buttons-cell">
+                            <button (click)="sendAlert(db.identifier, alertRecipientEmail, 'Manual Alert for ' + db.identifier, 'This is a manual alert for database ' + db.identifier + '.')"
+                                    [disabled]="loading || !alertRecipientEmail"
+                                    class="futuristic-button action-button alert-button">
+                                Alert
+                            </button>
+                            <button (click)="handleStartDatabaseServer(db.identifier, db.connectorType)"
+                                    [disabled]="loading || !canStartServer(db.status, db.connectorType)"
+                                    class="futuristic-button action-button start-server-button"
+                                    [ngClass]="{
+                                        'start-server-enabled': canStartServer(db.status, db.connectorType),
+                                        'start-server-disabled': !canStartServer(db.status, db.connectorType)
+                                    }"
+                                    [title]="isAdminUser ? '' : 'Only administrators can start database servers'">
+                                Start Server
+                            </button>
+                            <!-- log (admin) -->
+                            <button *ngIf="canFetchLog()" (click)="handleGetServerLog(db.identifier)" [disabled]="loading" class="futuristic-button action-button log-button">
+                                Get Log
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- managed connections -->
+    <div class="futuristic-section managed-connections-section">
+        <h2 class="futuristic-subheading">Manage Connections</h2>
+        <div *ngIf="Object.keys(managedDatabases).length === 0" class="no-connections-message">
+            No managed connections available.
+        </div>
+        <ul *ngIf="Object.keys(managedDatabases).length > 0" class="connection-list">
+            <li *ngFor="let key of Object.keys(managedDatabases)" class="connection-item">
+                <div class="connection-radio-group">
+                    <input type="radio" [id]="'radio-' + key" [value]="key" [(ngModel)]="selectedDbIdentifier" name="selectedDb"
+                           class="futuristic-radio" />
+                    <label [for]="'radio-' + key" class="futuristic-label radio-label">
+                        {{ key }} <span class="connection-type-text">({{ managedDatabases[key] }})</span>
+                    </label>
+                </div>
+                <button (click)="handleRemoveDatabase(key)" class="futuristic-button remove-button">
+                    Remove
+                </button>
+            </li>
+        </ul>
+    </div>
+
+</div>

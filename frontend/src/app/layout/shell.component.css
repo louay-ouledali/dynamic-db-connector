@@ -1,0 +1,11 @@
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh;background:#0b0e13;color:#eaeaea}
+.side{background:#0f131a;border-right:1px solid #1f2633;padding:16px;position:sticky;top:0;height:100vh}
+.brand{font-weight:700;margin-bottom:16px}
+.side nav a{display:block;padding:8px 10px;color:#c9d1d9;text-decoration:none;border-radius:6px}
+.side nav a.active,.side nav a:hover{background:#1f2633}
+.divider{height:1px;background:#1f2633;margin:12px 0}
+.main{padding:16px}
+.user-row{margin-bottom:10px}
+.user-chip{display:inline-block;background:#1f2633;color:#c9d1d9;padding:6px 10px;border-radius:999px;font-size:12px}
+button.linkish{display:block;width:100%;text-align:left;padding:8px 10px;color:#c9d1d9;background:transparent;border:none;border-radius:6px;cursor:pointer}
+button.linkish:hover{background:#1f2633}

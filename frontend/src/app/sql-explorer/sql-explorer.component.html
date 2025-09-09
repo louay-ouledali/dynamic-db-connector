@@ -1,0 +1,61 @@
+<div class="transfer-card" *ngIf="identifiers?.length; else noConnections">
+  <h2>SQL Explorer</h2>
+  <p class="hint">Users can run SELECT queries. Admins can run any SQL. Single statement only.</p>
+
+  <div class="grid">
+    <div>
+      <label>Connection</label>
+      <select [(ngModel)]="identifier">
+        <option [ngValue]="''">-- Select --</option>
+        <option *ngFor="let i of identifiers" [ngValue]="i.id">{{ i.id }} ({{ i.type }})</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="editor">
+    <label>SQL</label>
+    <textarea [(ngModel)]="query" placeholder="Write your SQL here" rows="8"></textarea>
+    <div class="actions">
+      <button class="btn" (click)="format()" type="button">Format</button>
+      <button class="primary" (click)="run()" [disabled]="loading || !identifier">Execute</button>
+      <span class="hint" *ngIf="!isAdmin">Only SELECT/CTE allowed</span>
+    </div>
+  </div>
+
+  <div *ngIf="loading" class="hint">Running…</div>
+
+  <div class="table-wrapper" *ngIf="!loading && result?.length">
+    <div class="toolbar">
+      <button class="btn" (click)="exportJson()">Export JSON</button>
+      <button class="btn" (click)="exportCsv()">Export CSV</button>
+      <span class="hint">Rows: {{result.length}}</span>
+      <span class="spacer"></span>
+      <label>Page size</label>
+      <select [(ngModel)]="pageSize" (ngModelChange)="changePageSize()">
+        <option *ngFor="let s of pageSizes" [ngValue]="s">{{s}}</option>
+      </select>
+      <button class="btn" (click)="prevPage()" [disabled]="page<=1">Prev</button>
+      <span class="hint">{{showingFrom}}-{{showingTo}} / {{result.length}} (Page {{page}}/{{totalPages}})</span>
+      <button class="btn" (click)="nextPage()" [disabled]="page>=totalPages">Next</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th *ngFor="let c of columns">{{ c }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of pagedRows">
+          <td *ngFor="let c of columns">{{ r[c] }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<ng-template #noConnections>
+  <div class="empty">
+    <p>No connections configured yet. Add some in Connection Config.</p>
+    <a routerLink="/connection-config" class="link">Go to Connection Config</a>
+  </div>
+</ng-template>
