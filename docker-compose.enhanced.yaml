@@ -1,0 +1,211 @@
+version: '3.8'
+
+services:
+  # Enhanced RabbitMQ with clustering support
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-admin}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-secure_password}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Enhanced SQL Server with backup configuration
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    container_name: sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: ${DB_PASSWORD:-YourStrong!Password123}
+      MSSQL_ENCRYPT: "false"
+      MSSQL_TRUST_SERVER_CERTIFICATE: "true"
+      MSSQL_MEMORY_LIMIT_MB: ${SQL_MEMORY_LIMIT:-2048}
+    ports:
+      - "${DB_HOST_PORT:-11433}:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+      - sqlserver_backup:/var/opt/mssql/backup
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P $$SA_PASSWORD -Q 'SELECT 1' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Enhanced Backend with resource limits
+  backend:
+    build: 
+      context: ./dynamic-db-connector
+      dockerfile: Dockerfile
+    container_name: backend-app
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILE:-development}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-admin}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-secure_password}
+      SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=${DB_NAME:-log_analysis_dw};encrypt=false;trustServerCertificate=true"
+      SPRING_DATASOURCE_USERNAME: "sa"
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-YourStrong!Password123}
+      APP_MODEL_API_URL: "http://model-api:5001"
+      JWT_SECRET: ${JWT_SECRET:-your-super-secret-jwt-key-here}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,metrics,prometheus"
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      - "${LOG_MOUNT_PATH:-C:/app}:/host_oracle:ro"
+      - "${MYSQL_MOUNT_PATH:-C:/xampp}:/host_mysql/xampp:ro"
+      - "${POSTGRES_MOUNT_PATH:-C:/temp/postgresql_logs}:/host_postgres/logs:ro"
+    deploy:
+      resources:
+        limits:
+          memory: 1GB
+          cpus: '0.5'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Enhanced Frontend with Nginx optimizations
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend-app
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256MB
+          cpus: '0.2'
+
+  # Enhanced Log Consumer with better resource management
+  log-consumer:
+    build: ./python-scripts/log_consumer
+    container_name: log-consumer
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-admin}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-secure_password}
+      DB_SERVER: sqlserver
+      DB_NAME: ${DB_NAME:-log_analysis_dw}
+      DB_USER: "sa"
+      DB_PASSWORD: ${DB_PASSWORD:-YourStrong!Password123}
+      LOG_BATCH_SIZE: ${LOG_BATCH_SIZE:-1000}
+      LOG_CONSUMER_WORKERS: ${LOG_CONSUMER_WORKERS:-4}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512MB
+          cpus: '0.3'
+
+  # Enhanced Model API with resource limits
+  model-api:
+    build: ./python-scripts/model_api
+    container_name: model-api
+    environment:
+      DB_SERVER: sqlserver
+      DB_NAME: ${DB_NAME:-log_analysis_dw}
+      DB_USER: "sa"
+      DB_PASSWORD: ${DB_PASSWORD:-YourStrong!Password123}
+      MISTRAL_API_URL: "http://mistral-ai:11434"
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
+      CHAT_MAX_TOKENS_DEFAULT: ${CHAT_MAX_TOKENS:-250}
+    ports:
+      - "${MODEL_API_PORT:-5001}:5001"
+    depends_on:
+      - sqlserver
+      - mistral-ai
+    deploy:
+      resources:
+        limits:
+          memory: 2GB
+          cpus: '1.0'
+
+  # Enhanced Mistral AI with persistent models
+  mistral-ai:
+    image: ollama/ollama:latest
+    container_name: mistral-ai
+    environment:
+      OLLAMA_HOST: 0.0.0.0
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    deploy:
+      resources:
+        limits:
+          memory: 4GB
+          cpus: '2.0'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 60s
+
+  # Enhanced Adminer with custom theme
+  adminer:
+    image: adminer
+    container_name: adminer
+    environment:
+      ADMINER_DEFAULT_SERVER: sqlserver
+      ADMINER_DESIGN: nette
+    ports:
+      - "${ADMINER_PORT:-8081}:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  # Redis for caching (optional)
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis_password}
+    profiles:
+      - caching
+
+volumes:
+  sqlserver_data:
+    driver: local
+  sqlserver_backup:
+    driver: local
+  ollama_models:
+    driver: local
+  rabbitmq_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  default:
+    name: dynamic-db-network
+    driver: bridge

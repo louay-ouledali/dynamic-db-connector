@@ -1,0 +1,36 @@
+# Power BI / PBIP artifacts to exclude
+*.pbix
+*.pbit
+*.abf
+**/.pbi/cache.abf
+**/.pbi/*.bin
+**/.pbi/*.data
+**/.pbi/*.cache
+*.DataMashup
+*.DataModel
+*.DataModelSchema
+
+# Node/Angular build caches
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Java/Maven build outputs
+dynamic-db-connector/target/
+
+# Python caches
+**/__pycache__/
+**/*.pyc
+
+# Environment files (keep example)
+.env
+*.env
+!.env.example
+
+# Logs and temp artifacts
+*.log
+**/*.log
+dynamic-db-connector/*.log
+**/.DS_Store
+**/Thumbs.db
+coverage/
