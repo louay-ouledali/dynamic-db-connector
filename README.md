@@ -87,5 +87,3 @@ CHAT_MAX_TOKENS=250
 - On Windows, ensure mounted log paths exist (see .env paths above).
 - If ports are taken, override in `.env`.
 
-## License
-MIT
