@@ -3959,10 +3959,2900 @@ if __name__ == '__main__':
     \label{fig:mistral_chat_interface}
 \end{figure}
 
-The AI/ML components provide sophisticated intelligence capabilities that transform raw database logs into actionable insights, combining the statistical rigor of LDA topic modeling with the contextual understanding of large language models to deliver comprehensive database analytics.
+% Chapter 6: Database Design and Management
+\chapter{Database Design and Management}
 
-% End of Chapter 5
-\clearpage
+\section{Database Architecture Overview}
 
-% End of LaTeX document for now - this is the foundation, more chapters will be added
+The Dynamic Database Connector implements a sophisticated data warehouse architecture optimized for log analytics, performance monitoring, and multi-database connectivity management. The system employs a star schema design for analytical workloads while maintaining normalized structures for operational data.
+
+\subsection{Data Warehouse Design}
+
+The core analytics database follows dimensional modeling principles for optimal query performance:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[node distance=3cm, scale=0.8, every node/.style={scale=0.8}]
+        % Fact table in center
+        \node (fact_logs) [process, minimum width=4cm, minimum height=2cm] {
+            \textbf{fact\_logs}\\
+            log\_id (PK)\\
+            timestamp\_key (FK)\\
+            source\_key (FK)\\
+            severity\_key (FK)\\
+            category\_key (FK)\\
+            message\\
+            duration\_ms\\
+            user\_id\\
+            session\_id\\
+            correlation\_id
+        };
+        
+        % Dimension tables around the fact table
+        \node (dim_time) [startstop, above left of=fact_logs] {
+            \textbf{dim\_time}\\
+            time\_key (PK)\\
+            full\_date\\
+            year\\
+            month\\
+            day\\
+            hour\\
+            minute\\
+            day\_of\_week\\
+            week\_of\_year
+        };
+        
+        \node (dim_source) [startstop, above right of=fact_logs] {
+            \textbf{dim\_source}\\
+            source\_key (PK)\\
+            source\_name\\
+            application\\
+            environment\\
+            version\\
+            server\_name
+        };
+        
+        \node (dim_severity) [startstop, below left of=fact_logs] {
+            \textbf{dim\_severity}\\
+            severity\_key (PK)\\
+            severity\_level\\
+            severity\_name\\
+            priority\_order\\
+            color\_code
+        };
+        
+        \node (dim_category) [startstop, below right of=fact_logs] {
+            \textbf{dim\_category}\\
+            category\_key (PK)\\
+            category\_name\\
+            category\_group\\
+            description
+        };
+        
+        % Relationships
+        \draw [arrow] (dim_time) -- (fact_logs);
+        \draw [arrow] (dim_source) -- (fact_logs);
+        \draw [arrow] (dim_severity) -- (fact_logs);
+        \draw [arrow] (dim_category) -- (fact_logs);
+    \end{tikzpicture}
+    \caption{Star Schema Design for Log Analytics}
+    \label{fig:star_schema}
+\end{figure}
+
+\subsection{Database Schema Implementation}
+
+The complete database schema includes operational tables, dimensional tables, and analytical views:
+
+\begin{lstlisting}[style=javastyle, caption=Core Database Schema DDL, label=lst:database_schema]
+-- =====================================================
+-- Dynamic DB Connector - Complete Database Schema
+-- =====================================================
+
+-- Operational Tables
+-- =====================================================
+
+-- User Management
+CREATE TABLE users (
+    user_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    username NVARCHAR(100) NOT NULL UNIQUE,
+    email NVARCHAR(255) NOT NULL UNIQUE,
+    password_hash NVARCHAR(255) NOT NULL,
+    first_name NVARCHAR(100),
+    last_name NVARCHAR(100),
+    role NVARCHAR(50) NOT NULL DEFAULT 'USER',
+    is_active BIT NOT NULL DEFAULT 1,
+    last_login DATETIME2,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    
+    CONSTRAINT CK_users_role CHECK (role IN ('ADMIN', 'DB_MANAGER', 'ANALYST', 'USER')),
+    INDEX IX_users_username (username),
+    INDEX IX_users_email (email),
+    INDEX IX_users_role (role)
+);
+
+-- Database Connection Configurations
+CREATE TABLE database_connections (
+    connection_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    connection_name NVARCHAR(200) NOT NULL,
+    database_type NVARCHAR(50) NOT NULL,
+    host_name NVARCHAR(255) NOT NULL,
+    port_number INT NOT NULL,
+    database_name NVARCHAR(200) NOT NULL,
+    username NVARCHAR(100) NOT NULL,
+    password_encrypted NVARCHAR(500) NOT NULL,
+    use_ssl BIT NOT NULL DEFAULT 1,
+    connection_timeout INT NOT NULL DEFAULT 30,
+    max_connections INT NOT NULL DEFAULT 10,
+    min_connections INT NOT NULL DEFAULT 2,
+    is_active BIT NOT NULL DEFAULT 1,
+    created_by BIGINT NOT NULL,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    
+    CONSTRAINT FK_database_connections_created_by 
+        FOREIGN KEY (created_by) REFERENCES users(user_id),
+    CONSTRAINT CK_database_connections_type 
+        CHECK (database_type IN ('MySQL', 'PostgreSQL', 'SQLServer', 'Oracle', 'H2')),
+    
+    INDEX IX_database_connections_type (database_type),
+    INDEX IX_database_connections_active (is_active),
+    INDEX IX_database_connections_created_by (created_by)
+);
+
+-- Connection Health Monitoring
+CREATE TABLE connection_health (
+    health_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    connection_id BIGINT NOT NULL,
+    check_timestamp DATETIME2 NOT NULL DEFAULT GETDATE(),
+    is_healthy BIT NOT NULL,
+    response_time_ms INT,
+    error_message NVARCHAR(MAX),
+    active_connections INT,
+    max_connections_used INT,
+    
+    CONSTRAINT FK_connection_health_connection_id 
+        FOREIGN KEY (connection_id) REFERENCES database_connections(connection_id),
+    
+    INDEX IX_connection_health_connection_timestamp (connection_id, check_timestamp),
+    INDEX IX_connection_health_timestamp (check_timestamp)
+);
+
+-- Audit Log Table
+CREATE TABLE audit_logs (
+    audit_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    event_type NVARCHAR(100) NOT NULL,
+    action NVARCHAR(100) NOT NULL,
+    resource_id NVARCHAR(100),
+    resource_type NVARCHAR(100),
+    user_id BIGINT,
+    session_id NVARCHAR(100),
+    ip_address NVARCHAR(45),
+    user_agent NVARCHAR(500),
+    details NVARCHAR(MAX),
+    timestamp DATETIME2 NOT NULL DEFAULT GETDATE(),
+    
+    CONSTRAINT FK_audit_logs_user_id 
+        FOREIGN KEY (user_id) REFERENCES users(user_id),
+    
+    INDEX IX_audit_logs_timestamp (timestamp),
+    INDEX IX_audit_logs_user_event (user_id, event_type),
+    INDEX IX_audit_logs_resource (resource_type, resource_id)
+);
+
+-- Data Warehouse Tables
+-- =====================================================
+
+-- Time Dimension
+CREATE TABLE dim_time (
+    time_key INT IDENTITY(1,1) PRIMARY KEY,
+    full_date DATE NOT NULL UNIQUE,
+    year INT NOT NULL,
+    month INT NOT NULL,
+    day INT NOT NULL,
+    hour INT NOT NULL,
+    minute INT NOT NULL,
+    day_of_week INT NOT NULL,
+    day_of_week_name NVARCHAR(20) NOT NULL,
+    week_of_year INT NOT NULL,
+    month_name NVARCHAR(20) NOT NULL,
+    quarter INT NOT NULL,
+    is_weekend BIT NOT NULL,
+    
+    INDEX IX_dim_time_date (full_date),
+    INDEX IX_dim_time_year_month (year, month),
+    INDEX IX_dim_time_week (week_of_year)
+);
+
+-- Source Dimension
+CREATE TABLE dim_source (
+    source_key INT IDENTITY(1,1) PRIMARY KEY,
+    source_name NVARCHAR(200) NOT NULL,
+    application NVARCHAR(200),
+    environment NVARCHAR(50),
+    version NVARCHAR(50),
+    server_name NVARCHAR(200),
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    
+    INDEX IX_dim_source_name (source_name),
+    INDEX IX_dim_source_app_env (application, environment)
+);
+
+-- Severity Dimension
+CREATE TABLE dim_severity (
+    severity_key INT IDENTITY(1,1) PRIMARY KEY,
+    severity_level INT NOT NULL,
+    severity_name NVARCHAR(50) NOT NULL,
+    priority_order INT NOT NULL,
+    color_code NVARCHAR(7),
+    description NVARCHAR(200),
+    
+    INDEX IX_dim_severity_level (severity_level),
+    INDEX IX_dim_severity_priority (priority_order)
+);
+
+-- Category Dimension
+CREATE TABLE dim_category (
+    category_key INT IDENTITY(1,1) PRIMARY KEY,
+    category_name NVARCHAR(100) NOT NULL,
+    category_group NVARCHAR(100),
+    description NVARCHAR(500),
+    parent_category_key INT,
+    
+    CONSTRAINT FK_dim_category_parent 
+        FOREIGN KEY (parent_category_key) REFERENCES dim_category(category_key),
+    
+    INDEX IX_dim_category_name (category_name),
+    INDEX IX_dim_category_group (category_group)
+);
+
+-- Log Entries Fact Table
+CREATE TABLE fact_logs (
+    log_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    timestamp_key INT NOT NULL,
+    source_key INT NOT NULL,
+    severity_key INT NOT NULL,
+    category_key INT,
+    message NVARCHAR(MAX) NOT NULL,
+    duration_ms INT,
+    user_id NVARCHAR(100),
+    session_id NVARCHAR(100),
+    correlation_id NVARCHAR(100),
+    additional_data NVARCHAR(MAX),
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    
+    CONSTRAINT FK_fact_logs_timestamp 
+        FOREIGN KEY (timestamp_key) REFERENCES dim_time(time_key),
+    CONSTRAINT FK_fact_logs_source 
+        FOREIGN KEY (source_key) REFERENCES dim_source(source_key),
+    CONSTRAINT FK_fact_logs_severity 
+        FOREIGN KEY (severity_key) REFERENCES dim_severity(severity_key),
+    CONSTRAINT FK_fact_logs_category 
+        FOREIGN KEY (category_key) REFERENCES dim_category(category_key),
+    
+    INDEX IX_fact_logs_timestamp (timestamp_key),
+    INDEX IX_fact_logs_source_severity (source_key, severity_key),
+    INDEX IX_fact_logs_correlation (correlation_id),
+    INDEX IX_fact_logs_session (session_id),
+    INDEX IX_fact_logs_created_at (created_at)
+);
+
+-- AI Analysis Results
+CREATE TABLE ai_analysis_results (
+    analysis_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    analysis_uuid NVARCHAR(100) NOT NULL UNIQUE,
+    analysis_type NVARCHAR(50) NOT NULL,
+    input_parameters NVARCHAR(MAX),
+    lda_results NVARCHAR(MAX),
+    ai_insights NVARCHAR(MAX),
+    coherence_score DECIMAL(5,4),
+    num_topics INT,
+    processing_time_ms INT,
+    created_by BIGINT,
+    created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+    
+    CONSTRAINT FK_ai_analysis_created_by 
+        FOREIGN KEY (created_by) REFERENCES users(user_id),
+    CONSTRAINT CK_ai_analysis_type 
+        CHECK (analysis_type IN ('LDA_TOPIC_MODELING', 'MISTRAL_INSIGHTS', 'COMBINED_ANALYSIS')),
+    
+    INDEX IX_ai_analysis_uuid (analysis_uuid),
+    INDEX IX_ai_analysis_type_date (analysis_type, created_at),
+    INDEX IX_ai_analysis_created_by (created_by)
+);
+
+-- Query Execution Log
+CREATE TABLE query_execution_log (
+    execution_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    connection_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    query_text NVARCHAR(MAX) NOT NULL,
+    query_hash AS HASHBYTES('SHA2_256', query_text) PERSISTED,
+    execution_time_ms INT,
+    rows_returned INT,
+    status NVARCHAR(50) NOT NULL,
+    error_message NVARCHAR(MAX),
+    started_at DATETIME2 NOT NULL,
+    completed_at DATETIME2,
+    
+    CONSTRAINT FK_query_execution_connection 
+        FOREIGN KEY (connection_id) REFERENCES database_connections(connection_id),
+    CONSTRAINT FK_query_execution_user 
+        FOREIGN KEY (user_id) REFERENCES users(user_id),
+    CONSTRAINT CK_query_execution_status 
+        CHECK (status IN ('SUCCESS', 'ERROR', 'TIMEOUT', 'CANCELLED')),
+    
+    INDEX IX_query_execution_connection_user (connection_id, user_id),
+    INDEX IX_query_execution_started_at (started_at),
+    INDEX IX_query_execution_status (status),
+    INDEX IX_query_execution_hash (query_hash)
+);
+
+-- Performance Metrics
+CREATE TABLE performance_metrics (
+    metric_id BIGINT IDENTITY(1,1) PRIMARY KEY,
+    connection_id BIGINT,
+    metric_name NVARCHAR(100) NOT NULL,
+    metric_value DECIMAL(18,4) NOT NULL,
+    metric_unit NVARCHAR(20),
+    timestamp DATETIME2 NOT NULL DEFAULT GETDATE(),
+    additional_context NVARCHAR(500),
+    
+    CONSTRAINT FK_performance_metrics_connection 
+        FOREIGN KEY (connection_id) REFERENCES database_connections(connection_id),
+    
+    INDEX IX_performance_metrics_connection_time (connection_id, timestamp),
+    INDEX IX_performance_metrics_name_time (metric_name, timestamp)
+);
+\end{lstlisting}
+
+\section{Data Management Strategies}
+
+\subsection{Data Lifecycle Management}
+
+The system implements comprehensive data lifecycle management policies:
+
+\begin{lstlisting}[style=javastyle, caption=Data Lifecycle Management Procedures, label=lst:data_lifecycle]
+-- =====================================================
+-- Data Lifecycle Management Procedures
+-- =====================================================
+
+-- Data Retention Policy Implementation
+CREATE PROCEDURE sp_apply_data_retention_policy
+AS
+BEGIN
+    SET NOCOUNT ON;
+    
+    DECLARE @retention_days INT = 365; -- 1 year retention
+    DECLARE @archive_days INT = 90;    -- Archive after 90 days
+    DECLARE @cutoff_date DATETIME2 = DATEADD(DAY, -@retention_days, GETDATE());
+    DECLARE @archive_date DATETIME2 = DATEADD(DAY, -@archive_days, GETDATE());
+    
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        
+        -- Archive old log entries
+        INSERT INTO fact_logs_archive (
+            log_id, timestamp_key, source_key, severity_key, category_key,
+            message, duration_ms, user_id, session_id, correlation_id,
+            additional_data, created_at, archived_at
+        )
+        SELECT 
+            log_id, timestamp_key, source_key, severity_key, category_key,
+            message, duration_ms, user_id, session_id, correlation_id,
+            additional_data, created_at, GETDATE()
+        FROM fact_logs
+        WHERE created_at < @archive_date
+        AND created_at >= @cutoff_date;
+        
+        -- Delete archived logs from main table
+        DELETE FROM fact_logs
+        WHERE created_at < @archive_date
+        AND created_at >= @cutoff_date;
+        
+        -- Delete very old data
+        DELETE FROM fact_logs_archive
+        WHERE created_at < @cutoff_date;
+        
+        -- Clean up connection health data
+        DELETE FROM connection_health
+        WHERE check_timestamp < DATEADD(DAY, -30, GETDATE());
+        
+        -- Clean up old query execution logs
+        DELETE FROM query_execution_log
+        WHERE started_at < DATEADD(DAY, -180, GETDATE()); -- 6 months
+        
+        -- Clean up old performance metrics
+        DELETE FROM performance_metrics
+        WHERE timestamp < DATEADD(DAY, -180, GETDATE()); -- 6 months
+        
+        -- Update statistics
+        UPDATE STATISTICS fact_logs;
+        UPDATE STATISTICS fact_logs_archive;
+        UPDATE STATISTICS connection_health;
+        
+        COMMIT TRANSACTION;
+        
+        PRINT 'Data retention policy applied successfully';
+        
+    END TRY
+    BEGIN CATCH
+        ROLLBACK TRANSACTION;
+        
+        DECLARE @error_message NVARCHAR(4000) = ERROR_MESSAGE();
+        PRINT 'Error applying data retention policy: ' + @error_message;
+        
+        THROW;
+    END CATCH
+END;
+
+-- Data Partitioning for Performance
+CREATE PARTITION FUNCTION pf_log_date_range (DATETIME2)
+AS RANGE RIGHT FOR VALUES (
+    '2023-01-01', '2023-02-01', '2023-03-01', '2023-04-01',
+    '2023-05-01', '2023-06-01', '2023-07-01', '2023-08-01',
+    '2023-09-01', '2023-10-01', '2023-11-01', '2023-12-01',
+    '2024-01-01', '2024-02-01', '2024-03-01', '2024-04-01',
+    '2024-05-01', '2024-06-01', '2024-07-01', '2024-08-01',
+    '2024-09-01', '2024-10-01', '2024-11-01', '2024-12-01',
+    '2025-01-01'
+);
+
+CREATE PARTITION SCHEME ps_log_date_range
+AS PARTITION pf_log_date_range
+ALL TO ([PRIMARY]);
+
+-- Data Quality Monitoring
+CREATE PROCEDURE sp_monitor_data_quality
+AS
+BEGIN
+    SET NOCOUNT ON;
+    
+    DECLARE @quality_issues TABLE (
+        issue_type NVARCHAR(100),
+        table_name NVARCHAR(100),
+        issue_count INT,
+        sample_data NVARCHAR(MAX)
+    );
+    
+    -- Check for null values in critical fields
+    INSERT INTO @quality_issues
+    SELECT 'NULL_MESSAGE', 'fact_logs', COUNT(*), 
+           'Sample log_ids: ' + STRING_AGG(CAST(log_id AS NVARCHAR(10)), ', ')
+    FROM fact_logs
+    WHERE message IS NULL OR message = ''
+    HAVING COUNT(*) > 0;
+    
+    -- Check for invalid timestamps
+    INSERT INTO @quality_issues
+    SELECT 'INVALID_TIMESTAMP', 'fact_logs', COUNT(*),
+           'Sample log_ids: ' + STRING_AGG(CAST(log_id AS NVARCHAR(10)), ', ')
+    FROM fact_logs
+    WHERE created_at > GETDATE() OR created_at < '2020-01-01'
+    HAVING COUNT(*) > 0;
+    
+    -- Check for orphaned records
+    INSERT INTO @quality_issues
+    SELECT 'ORPHANED_LOGS', 'fact_logs', COUNT(*),
+           'Sample log_ids: ' + STRING_AGG(CAST(log_id AS NVARCHAR(10)), ', ')
+    FROM fact_logs f
+    LEFT JOIN dim_source s ON f.source_key = s.source_key
+    WHERE s.source_key IS NULL
+    HAVING COUNT(*) > 0;
+    
+    -- Check for suspicious patterns
+    INSERT INTO @quality_issues
+    SELECT 'DUPLICATE_MESSAGES', 'fact_logs', COUNT(*),
+           'Message: ' + LEFT(message, 100)
+    FROM fact_logs
+    WHERE created_at >= DATEADD(HOUR, -1, GETDATE())
+    GROUP BY message, source_key
+    HAVING COUNT(*) > 100; -- More than 100 identical messages per hour
+    
+    -- Report results
+    IF EXISTS (SELECT 1 FROM @quality_issues)
+    BEGIN
+        SELECT 
+            issue_type,
+            table_name,
+            issue_count,
+            sample_data,
+            GETDATE() as detected_at
+        FROM @quality_issues
+        ORDER BY issue_count DESC;
+    END
+    ELSE
+    BEGIN
+        PRINT 'No data quality issues detected';
+    END
+END;
+\end{lstlisting}
+
+\subsection{Performance Optimization}
+
+Advanced indexing and performance optimization strategies:
+
+\begin{lstlisting}[style=javastyle, caption=Performance Optimization Implementation, label=lst:performance_optimization]
+-- =====================================================
+-- Performance Optimization Strategies
+-- =====================================================
+
+-- Columnstore Index for Analytics
+CREATE NONCLUSTERED COLUMNSTORE INDEX IX_fact_logs_analytics
+ON fact_logs (timestamp_key, source_key, severity_key, category_key, duration_ms)
+WHERE created_at >= DATEADD(MONTH, -6, GETDATE());
+
+-- Covering Indexes for Common Query Patterns
+CREATE NONCLUSTERED INDEX IX_fact_logs_covering_dashboard
+ON fact_logs (timestamp_key, severity_key)
+INCLUDE (source_key, category_key, message, duration_ms);
+
+CREATE NONCLUSTERED INDEX IX_fact_logs_covering_search
+ON fact_logs (source_key, created_at)
+INCLUDE (severity_key, message, correlation_id);
+
+-- Optimized Views for Common Analytics
+CREATE VIEW vw_daily_log_summary
+WITH SCHEMABINDING
+AS
+SELECT 
+    t.full_date,
+    s.application,
+    sv.severity_name,
+    COUNT_BIG(*) as log_count,
+    AVG(CAST(duration_ms AS FLOAT)) as avg_duration_ms,
+    MAX(duration_ms) as max_duration_ms,
+    SUM(CASE WHEN sv.severity_level >= 3 THEN 1 ELSE 0 END) as error_count
+FROM dbo.fact_logs f
+INNER JOIN dbo.dim_time t ON f.timestamp_key = t.time_key
+INNER JOIN dbo.dim_source s ON f.source_key = s.source_key
+INNER JOIN dbo.dim_severity sv ON f.severity_key = sv.severity_key
+GROUP BY t.full_date, s.application, sv.severity_name;
+
+-- Indexed View for Performance
+CREATE UNIQUE CLUSTERED INDEX IX_vw_daily_log_summary
+ON vw_daily_log_summary (full_date, application, severity_name);
+
+-- Intelligent Query Plans
+CREATE PROCEDURE sp_get_log_analytics
+    @start_date DATE,
+    @end_date DATE,
+    @application NVARCHAR(200) = NULL,
+    @severity_threshold INT = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    
+    -- Use optimized view when possible
+    IF @application IS NOT NULL AND DATEDIFF(DAY, @start_date, @end_date) <= 30
+    BEGIN
+        -- Fast path using indexed view
+        SELECT 
+            full_date,
+            application,
+            severity_name,
+            log_count,
+            avg_duration_ms,
+            max_duration_ms,
+            error_count
+        FROM vw_daily_log_summary
+        WHERE full_date BETWEEN @start_date AND @end_date
+        AND application = @application
+        ORDER BY full_date DESC;
+    END
+    ELSE
+    BEGIN
+        -- Complex query path with hints
+        SELECT 
+            t.full_date,
+            s.application,
+            sv.severity_name,
+            COUNT(*) as log_count,
+            AVG(CAST(f.duration_ms AS FLOAT)) as avg_duration_ms,
+            MAX(f.duration_ms) as max_duration_ms,
+            SUM(CASE WHEN sv.severity_level >= 3 THEN 1 ELSE 0 END) as error_count
+        FROM fact_logs f WITH (INDEX(IX_fact_logs_covering_dashboard))
+        INNER JOIN dim_time t ON f.timestamp_key = t.time_key
+        INNER JOIN dim_source s ON f.source_key = s.source_key
+        INNER JOIN dim_severity sv ON f.severity_key = sv.severity_key
+        WHERE t.full_date BETWEEN @start_date AND @end_date
+        AND (@application IS NULL OR s.application = @application)
+        AND sv.severity_level >= @severity_threshold
+        GROUP BY t.full_date, s.application, sv.severity_name
+        ORDER BY t.full_date DESC, log_count DESC
+        OPTION (RECOMPILE);
+    END
+END;
+
+-- Memory-Optimized Tables for High-Frequency Data
+CREATE TABLE real_time_metrics (
+    metric_id BIGINT IDENTITY(1,1) PRIMARY KEY NONCLUSTERED,
+    connection_id BIGINT NOT NULL,
+    metric_timestamp DATETIME2 NOT NULL,
+    cpu_usage DECIMAL(5,2),
+    memory_usage_mb INT,
+    active_connections INT,
+    queries_per_second DECIMAL(10,2),
+    avg_response_time_ms INT,
+    
+    INDEX IX_real_time_metrics_time CLUSTERED (metric_timestamp)
+) WITH (MEMORY_OPTIMIZED = ON, DURABILITY = SCHEMA_AND_DATA);
+
+-- Automatic Statistics Update
+CREATE PROCEDURE sp_update_statistics_intelligent
+AS
+BEGIN
+    SET NOCOUNT ON;
+    
+    DECLARE @table_name NVARCHAR(128);
+    DECLARE @modification_counter BIGINT;
+    DECLARE @total_rows BIGINT;
+    DECLARE @modification_threshold DECIMAL(5,2) = 0.20; -- 20% threshold
+    
+    DECLARE stats_cursor CURSOR FOR
+    SELECT 
+        OBJECT_NAME(s.object_id) as table_name,
+        s.modification_counter,
+        s.rows
+    FROM sys.dm_db_stats_properties(OBJECT_ID('fact_logs'), 1) s
+    WHERE s.modification_counter > 0;
+    
+    OPEN stats_cursor;
+    FETCH NEXT FROM stats_cursor INTO @table_name, @modification_counter, @total_rows;
+    
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        IF @total_rows > 0 AND (@modification_counter * 1.0 / @total_rows) > @modification_threshold
+        BEGIN
+            DECLARE @sql NVARCHAR(MAX) = 'UPDATE STATISTICS ' + QUOTENAME(@table_name) + ' WITH FULLSCAN';
+            EXEC sp_executesql @sql;
+            PRINT 'Updated statistics for ' + @table_name;
+        END
+        
+        FETCH NEXT FROM stats_cursor INTO @table_name, @modification_counter, @total_rows;
+    END
+    
+    CLOSE stats_cursor;
+    DEALLOCATE stats_cursor;
+END;
+\end{lstlisting}
+
+\section{Multi-Database Integration}
+
+\subsection{Database Abstraction Layer}
+
+The system provides a unified interface for multiple database technologies:
+
+\begin{lstlisting}[style=javastyle, caption=Database Abstraction Layer Implementation, label=lst:db_abstraction]
+/**
+ * Database abstraction layer for multi-vendor support
+ */
+@Component
+public class DatabaseAbstractionLayer {
+    
+    private final Map<String, DatabaseDialect> dialects;
+    private final DatabaseMetadataService metadataService;
+    
+    public DatabaseAbstractionLayer(DatabaseMetadataService metadataService) {
+        this.metadataService = metadataService;
+        this.dialects = initializeDialects();
+    }
+    
+    private Map<String, DatabaseDialect> initializeDialects() {
+        Map<String, DatabaseDialect> dialectMap = new HashMap<>();
+        dialectMap.put("MySQL", new MySQLDialect());
+        dialectMap.put("PostgreSQL", new PostgreSQLDialect());
+        dialectMap.put("SQLServer", new SQLServerDialect());
+        dialectMap.put("Oracle", new OracleDialect());
+        dialectMap.put("H2", new H2Dialect());
+        return dialectMap;
+    }
+    
+    public String translateQuery(String originalQuery, String sourceDialect, String targetDialect) {
+        if (sourceDialect.equals(targetDialect)) {
+            return originalQuery;
+        }
+        
+        DatabaseDialect source = dialects.get(sourceDialect);
+        DatabaseDialect target = dialects.get(targetDialect);
+        
+        if (source == null || target == null) {
+            throw new UnsupportedDatabaseException("Unsupported dialect: " + sourceDialect + " or " + targetDialect);
+        }
+        
+        return target.translateFrom(originalQuery, source);
+    }
+    
+    public DatabaseMetadata extractMetadata(Connection connection, String databaseType) {
+        DatabaseDialect dialect = dialects.get(databaseType);
+        if (dialect == null) {
+            throw new UnsupportedDatabaseException("Unsupported database type: " + databaseType);
+        }
+        
+        return dialect.extractMetadata(connection);
+    }
+    
+    public List<TableInfo> getTables(Connection connection, String databaseType, String schema) {
+        DatabaseDialect dialect = dialects.get(databaseType);
+        return dialect.getTables(connection, schema);
+    }
+    
+    public List<ColumnInfo> getColumns(Connection connection, String databaseType, String schema, String table) {
+        DatabaseDialect dialect = dialects.get(databaseType);
+        return dialect.getColumns(connection, schema, table);
+    }
+    
+    public List<IndexInfo> getIndexes(Connection connection, String databaseType, String schema, String table) {
+        DatabaseDialect dialect = dialects.get(databaseType);
+        return dialect.getIndexes(connection, schema, table);
+    }
+    
+    public PerformanceMetrics getPerformanceMetrics(Connection connection, String databaseType) {
+        DatabaseDialect dialect = dialects.get(databaseType);
+        return dialect.getPerformanceMetrics(connection);
+    }
+}
+
+/**
+ * Database dialect interface for vendor-specific operations
+ */
+public interface DatabaseDialect {
+    
+    String getName();
+    
+    String translateFrom(String query, DatabaseDialect sourceDialect);
+    
+    DatabaseMetadata extractMetadata(Connection connection);
+    
+    List<TableInfo> getTables(Connection connection, String schema);
+    
+    List<ColumnInfo> getColumns(Connection connection, String schema, String table);
+    
+    List<IndexInfo> getIndexes(Connection connection, String schema, String table);
+    
+    PerformanceMetrics getPerformanceMetrics(Connection connection);
+    
+    String buildConnectionString(DatabaseConnectionConfig config);
+    
+    String getDriverClassName();
+    
+    Map<String, String> getDefaultProperties();
+    
+    boolean supportsFeature(DatabaseFeature feature);
+}
+
+/**
+ * SQL Server specific dialect implementation
+ */
+@Component
+public class SQLServerDialect implements DatabaseDialect {
+    
+    @Override
+    public String getName() {
+        return "SQLServer";
+    }
+    
+    @Override
+    public DatabaseMetadata extractMetadata(Connection connection) {
+        try {
+            DatabaseMetaData metaData = connection.getMetaData();
+            
+            return DatabaseMetadata.builder()
+                .databaseName(metaData.getDatabaseProductName())
+                .version(metaData.getDatabaseProductVersion())
+                .driverName(metaData.getDriverName())
+                .driverVersion(metaData.getDriverVersion())
+                .supportsTransactions(metaData.supportsTransactions())
+                .supportsSavepoints(metaData.supportsSavepoints())
+                .supportsStoredProcedures(metaData.supportsStoredProcedures())
+                .maxConnections(metaData.getMaxConnections())
+                .build();
+                
+        } catch (SQLException e) {
+            throw new DatabaseMetadataException("Failed to extract metadata", e);
+        }
+    }
+    
+    @Override
+    public List<TableInfo> getTables(Connection connection, String schema) {
+        String query = """
+            SELECT 
+                t.TABLE_SCHEMA,
+                t.TABLE_NAME,
+                t.TABLE_TYPE,
+                p.rows as ROW_COUNT,
+                CAST(SUM(a.total_pages) * 8 AS DECIMAL(18,2)) / 1024 as SIZE_MB
+            FROM INFORMATION_SCHEMA.TABLES t
+            LEFT JOIN sys.tables st ON t.TABLE_NAME = st.name
+            LEFT JOIN sys.partitions p ON st.object_id = p.object_id AND p.index_id IN (0,1)
+            LEFT JOIN sys.allocation_units a ON p.partition_id = a.container_id
+            WHERE t.TABLE_SCHEMA = ISNULL(?, t.TABLE_SCHEMA)
+            AND t.TABLE_TYPE = 'BASE TABLE'
+            GROUP BY t.TABLE_SCHEMA, t.TABLE_NAME, t.TABLE_TYPE, p.rows
+            ORDER BY t.TABLE_SCHEMA, t.TABLE_NAME
+            """;
+        
+        try (PreparedStatement stmt = connection.prepareStatement(query)) {
+            stmt.setString(1, schema);
+            
+            ResultSet rs = stmt.executeQuery();
+            List<TableInfo> tables = new ArrayList<>();
+            
+            while (rs.next()) {
+                TableInfo table = TableInfo.builder()
+                    .schema(rs.getString("TABLE_SCHEMA"))
+                    .name(rs.getString("TABLE_NAME"))
+                    .type(rs.getString("TABLE_TYPE"))
+                    .rowCount(rs.getLong("ROW_COUNT"))
+                    .sizeMB(rs.getDouble("SIZE_MB"))
+                    .build();
+                tables.add(table);
+            }
+            
+            return tables;
+            
+        } catch (SQLException e) {
+            throw new DatabaseMetadataException("Failed to get tables", e);
+        }
+    }
+    
+    @Override
+    public PerformanceMetrics getPerformanceMetrics(Connection connection) {
+        String query = """
+            SELECT 
+                (SELECT COUNT(*) FROM sys.dm_exec_connections) as active_connections,
+                (SELECT COUNT(*) FROM sys.dm_exec_requests WHERE status = 'running') as running_queries,
+                (SELECT AVG(cpu_time) FROM sys.dm_exec_requests WHERE status = 'running') as avg_cpu_time,
+                (SELECT physical_memory_kb FROM sys.dm_os_sys_info) as total_memory_kb,
+                (SELECT available_physical_memory_kb FROM sys.dm_os_sys_memory) as available_memory_kb
+            """;
+        
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery(query)) {
+            
+            if (rs.next()) {
+                return PerformanceMetrics.builder()
+                    .activeConnections(rs.getInt("active_connections"))
+                    .runningQueries(rs.getInt("running_queries"))
+                    .avgCpuTime(rs.getDouble("avg_cpu_time"))
+                    .totalMemoryMB(rs.getLong("total_memory_kb") / 1024)
+                    .availableMemoryMB(rs.getLong("available_memory_kb") / 1024)
+                    .timestamp(Instant.now())
+                    .build();
+            }
+            
+            return PerformanceMetrics.empty();
+            
+        } catch (SQLException e) {
+            throw new DatabaseMetadataException("Failed to get performance metrics", e);
+        }
+    }
+    
+    @Override
+    public String buildConnectionString(DatabaseConnectionConfig config) {
+        return String.format(
+            "jdbc:sqlserver://%s:%d;databaseName=%s;encrypt=%s;trustServerCertificate=true",
+            config.getHost(),
+            config.getPort(),
+            config.getDatabase(),
+            config.isUseSSL()
+        );
+    }
+    
+    @Override
+    public String getDriverClassName() {
+        return "com.microsoft.sqlserver.jdbc.SQLServerDriver";
+    }
+    
+    @Override
+    public Map<String, String> getDefaultProperties() {
+        Map<String, String> properties = new HashMap<>();
+        properties.put("loginTimeout", "30");
+        properties.put("socketTimeout", "30000");
+        properties.put("selectMethod", "cursor");
+        properties.put("sendStringParametersAsUnicode", "false");
+        return properties;
+    }
+    
+    @Override
+    public boolean supportsFeature(DatabaseFeature feature) {
+        return switch (feature) {
+            case TRANSACTIONS -> true;
+            case SAVEPOINTS -> true;
+            case STORED_PROCEDURES -> true;
+            case WINDOW_FUNCTIONS -> true;
+            case CTE -> true;
+            case JSON_SUPPORT -> true;
+            case FULL_TEXT_SEARCH -> true;
+            case PARTITIONING -> true;
+            case COLUMNSTORE_INDEXES -> true;
+            default -> false;
+        };
+    }
+}
+\end{lstlisting}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{Database Schema Visualization}\\
+        \textcolor{darkgray}{ER diagram showing complete database relationships}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Complete Database Schema and Relationships}
+    \label{fig:database_schema_visualization}
+\end{figure}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{Multi-Database Management Interface}\\
+        \textcolor{darkgray}{Unified interface for managing multiple database types}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Multi-Database Management Interface}
+    \label{fig:multi_db_interface}
+\end{figure}
+
+% Chapter 7: Security Implementation
+\chapter{Security Implementation}
+
+\section{Security Architecture Overview}
+
+The Dynamic Database Connector implements a comprehensive multi-layered security architecture that addresses authentication, authorization, data protection, and compliance requirements. The security model follows industry best practices and provides defense-in-depth protection across all system components.
+
+\subsection{Security Layers}
+
+The security implementation consists of multiple interconnected layers:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[node distance=1.5cm, scale=0.9, every node/.style={scale=0.9}]
+        % Security layers from top to bottom
+        \node (frontend) [startstop, minimum width=12cm] {Frontend Security Layer};
+        \node (api) [process, below of=frontend, minimum width=12cm] {API Gateway Security Layer};
+        \node (service) [process, below of=api, minimum width=12cm] {Service Security Layer};
+        \node (data) [process, below of=service, minimum width=12cm] {Data Security Layer};
+        \node (infrastructure) [decision, below of=data, minimum width=12cm] {Infrastructure Security Layer};
+        
+        % Security components for each layer
+        \node (frontend_comp) [right of=frontend, xshift=6cm, text width=4cm] {
+            \small
+            • Route Guards\\
+            • JWT Token Storage\\
+            • XSS Protection\\
+            • CSRF Prevention
+        };
+        
+        \node (api_comp) [right of=api, xshift=6cm, text width=4cm] {
+            \small
+            • Authentication\\
+            • Authorization\\
+            • Rate Limiting\\
+            • Input Validation
+        };
+        
+        \node (service_comp) [right of=service, xshift=6cm, text width=4cm] {
+            \small
+            • Method Security\\
+            • Audit Logging\\
+            • Error Handling\\
+            • Circuit Breakers
+        };
+        
+        \node (data_comp) [right of=data, xshift=6cm, text width=4cm] {
+            \small
+            • Encryption at Rest\\
+            • Encryption in Transit\\
+            • Access Controls\\
+            • Data Masking
+        };
+        
+        \node (infra_comp) [right of=infrastructure, xshift=6cm, text width=4cm] {
+            \small
+            • Network Security\\
+            • Container Security\\
+            • Secrets Management\\
+            • Monitoring
+        };
+        
+        % Arrows
+        \draw [arrow] (frontend) -- (api);
+        \draw [arrow] (api) -- (service);
+        \draw [arrow] (service) -- (data);
+        \draw [arrow] (data) -- (infrastructure);
+    \end{tikzpicture}
+    \caption{Multi-Layered Security Architecture}
+    \label{fig:security_layers}
+\end{figure}
+
+\section{Authentication and Authorization}
+
+\subsection{JWT-Based Authentication}
+
+The system implements JWT (JSON Web Token) based authentication for stateless, scalable security:
+
+\begin{lstlisting}[style=javastyle, caption=JWT Authentication Implementation, label=lst:jwt_implementation]
+@Component
+@Slf4j
+public class JwtUtil {
+    
+    private final String jwtSecret;
+    private final long jwtExpirationMs;
+    private final Algorithm algorithm;
+    
+    public JwtUtil(@Value("${app.security.jwt-secret}") String jwtSecret,
+                   @Value("${app.security.jwt-expiration-ms}") long jwtExpirationMs) {
+        this.jwtSecret = jwtSecret;
+        this.jwtExpirationMs = jwtExpirationMs;
+        this.algorithm = Algorithm.HMAC512(jwtSecret);
+    }
+    
+    public String generateJwtToken(UserPrincipal userPrincipal) {
+        Date expiryDate = new Date(System.currentTimeMillis() + jwtExpirationMs);
+        
+        return JWT.create()
+            .withSubject(userPrincipal.getUsername())
+            .withClaim("userId", userPrincipal.getId())
+            .withClaim("email", userPrincipal.getEmail())
+            .withClaim("roles", userPrincipal.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toList()))
+            .withIssuedAt(new Date())
+            .withExpiresAt(expiryDate)
+            .withIssuer("dynamic-db-connector")
+            .withAudience("dynamic-db-connector-clients")
+            .sign(algorithm);
+    }
+    
+    public String generateRefreshToken(UserPrincipal userPrincipal) {
+        Date expiryDate = new Date(System.currentTimeMillis() + (jwtExpirationMs * 7)); // 7x longer
+        
+        return JWT.create()
+            .withSubject(userPrincipal.getUsername())
+            .withClaim("type", "refresh")
+            .withClaim("userId", userPrincipal.getId())
+            .withIssuedAt(new Date())
+            .withExpiresAt(expiryDate)
+            .withIssuer("dynamic-db-connector")
+            .sign(algorithm);
+    }
+    
+    public String getUsernameFromJwtToken(String token) {
+        DecodedJWT decodedJWT = JWT.require(algorithm)
+            .withIssuer("dynamic-db-connector")
+            .build()
+            .verify(token);
+        
+        return decodedJWT.getSubject();
+    }
+    
+    public List<String> getRolesFromJwtToken(String token) {
+        DecodedJWT decodedJWT = JWT.require(algorithm)
+            .withIssuer("dynamic-db-connector")
+            .build()
+            .verify(token);
+        
+        return decodedJWT.getClaim("roles").asList(String.class);
+    }
+    
+    public boolean validateJwtToken(String authToken) {
+        try {
+            JWT.require(algorithm)
+                .withIssuer("dynamic-db-connector")
+                .build()
+                .verify(authToken);
+            
+            return true;
+        } catch (JWTVerificationException e) {
+            log.error("Invalid JWT token: {}", e.getMessage());
+            return false;
+        }
+    }
+    
+    public boolean isTokenExpired(String token) {
+        try {
+            DecodedJWT decodedJWT = JWT.require(algorithm)
+                .withIssuer("dynamic-db-connector")
+                .build()
+                .verify(token);
+            
+            return decodedJWT.getExpiresAt().before(new Date());
+        } catch (JWTVerificationException e) {
+            return true;
+        }
+    }
+    
+    public Date getExpirationDateFromToken(String token) {
+        DecodedJWT decodedJWT = JWT.require(algorithm)
+            .withIssuer("dynamic-db-connector")
+            .build()
+            .verify(token);
+        
+        return decodedJWT.getExpiresAt();
+    }
+}
+
+@Component
+@Slf4j
+public class JwtRequestFilter extends OncePerRequestFilter {
+    
+    private final JwtUtil jwtUtil;
+    private final UserDetailsService userDetailsService;
+    private final RedisTemplate<String, String> redisTemplate;
+    
+    public JwtRequestFilter(JwtUtil jwtUtil, 
+                          UserDetailsService userDetailsService,
+                          RedisTemplate<String, String> redisTemplate) {
+        this.jwtUtil = jwtUtil;
+        this.userDetailsService = userDetailsService;
+        this.redisTemplate = redisTemplate;
+    }
+    
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, 
+                                  HttpServletResponse response, 
+                                  FilterChain filterChain) throws ServletException, IOException {
+        
+        try {
+            String jwt = parseJwt(request);
+            
+            if (jwt != null && jwtUtil.validateJwtToken(jwt)) {
+                // Check if token is blacklisted
+                if (isTokenBlacklisted(jwt)) {
+                    log.warn("Blacklisted token used: {}", jwt.substring(0, 20) + "...");
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    return;
+                }
+                
+                String username = jwtUtil.getUsernameFromJwtToken(jwt);
+                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                
+                // Verify roles match token claims
+                List<String> tokenRoles = jwtUtil.getRolesFromJwtToken(jwt);
+                List<String> userRoles = userDetails.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .collect(Collectors.toList());
+                
+                if (!userRoles.containsAll(tokenRoles)) {
+                    log.warn("Role mismatch for user {}: token roles {} vs user roles {}", 
+                            username, tokenRoles, userRoles);
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
+                
+                UsernamePasswordAuthenticationToken authentication =
+                    new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+                
+                // Update last activity
+                updateLastActivity(username);
+            }
+        } catch (Exception e) {
+            log.error("Cannot set user authentication: {}", e.getMessage());
+        }
+        
+        filterChain.doFilter(request, response);
+    }
+    
+    private String parseJwt(HttpServletRequest request) {
+        String headerAuth = request.getHeader("Authorization");
+        
+        if (StringUtils.hasText(headerAuth) && headerAuth.startsWith("Bearer ")) {
+            return headerAuth.substring(7);
+        }
+        
+        return null;
+    }
+    
+    private boolean isTokenBlacklisted(String token) {
+        String key = "blacklist:token:" + DigestUtils.sha256Hex(token);
+        return Boolean.TRUE.equals(redisTemplate.hasKey(key));
+    }
+    
+    private void updateLastActivity(String username) {
+        String key = "user:activity:" + username;
+        redisTemplate.opsForValue().set(key, String.valueOf(System.currentTimeMillis()), 
+                                       Duration.ofMinutes(30));
+    }
+}
+\end{lstlisting}
+
+\subsection{Role-Based Access Control (RBAC)}
+
+Comprehensive RBAC implementation with granular permissions:
+
+\begin{lstlisting}[style=javastyle, caption=Role-Based Access Control Implementation, label=lst:rbac_implementation]
+@Entity
+@Table(name = "roles")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Role {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    @Column(unique = true, nullable = false)
+    @Enumerated(EnumType.STRING)
+    private RoleName name;
+    
+    private String description;
+    
+    @ManyToMany(mappedBy = "roles")
+    private Set<User> users = new HashSet<>();
+    
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(
+        name = "role_permissions",
+        joinColumns = @JoinColumn(name = "role_id"),
+        inverseJoinColumns = @JoinColumn(name = "permission_id")
+    )
+    private Set<Permission> permissions = new HashSet<>();
+}
+
+@Entity
+@Table(name = "permissions")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Permission {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    @Column(unique = true, nullable = false)
+    private String name;
+    
+    private String description;
+    
+    private String resource;
+    
+    private String action;
+    
+    @ManyToMany(mappedBy = "permissions")
+    private Set<Role> roles = new HashSet<>();
+}
+
+public enum RoleName {
+    ADMIN("Full system administration access"),
+    DB_MANAGER("Database management and configuration"),
+    ANALYST("Analytics and reporting capabilities"),
+    USER("Basic read-only access"),
+    VIEWER("View-only access to dashboards");
+    
+    private final String description;
+    
+    RoleName(String description) {
+        this.description = description;
+    }
+    
+    public String getDescription() {
+        return description;
+    }
+}
+
+@Component
+public class PermissionEvaluator implements org.springframework.security.access.PermissionEvaluator {
+    
+    private final UserService userService;
+    private final AuditService auditService;
+    
+    public PermissionEvaluator(UserService userService, AuditService auditService) {
+        this.userService = userService;
+        this.auditService = auditService;
+    }
+    
+    @Override
+    public boolean hasPermission(Authentication authentication, Object targetDomainObject, Object permission) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return false;
+        }
+        
+        UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+        String permissionString = permission.toString();
+        
+        // Check if user has the specific permission
+        boolean hasPermission = userService.hasPermission(userPrincipal.getId(), permissionString);
+        
+        // Audit permission check
+        auditService.logPermissionCheck(userPrincipal.getUsername(), permissionString, 
+                                      targetDomainObject, hasPermission);
+        
+        return hasPermission;
+    }
+    
+    @Override
+    public boolean hasPermission(Authentication authentication, Serializable targetId, 
+                               String targetType, Object permission) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return false;
+        }
+        
+        UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+        String permissionString = permission.toString();
+        
+        // Resource-specific permission checking
+        boolean hasPermission = switch (targetType.toLowerCase()) {
+            case "database_connection" -> checkDatabaseConnectionPermission(userPrincipal, targetId, permissionString);
+            case "analytics_report" -> checkAnalyticsReportPermission(userPrincipal, targetId, permissionString);
+            case "user_management" -> checkUserManagementPermission(userPrincipal, targetId, permissionString);
+            default -> userService.hasPermission(userPrincipal.getId(), permissionString);
+        };
+        
+        return hasPermission;
+    }
+    
+    private boolean checkDatabaseConnectionPermission(UserPrincipal user, Serializable connectionId, String permission) {
+        // Check if user owns the connection or has admin rights
+        if (user.getAuthorities().stream().anyMatch(auth -> auth.getAuthority().equals("ROLE_ADMIN"))) {
+            return true;
+        }
+        
+        // Check if user created the connection
+        DatabaseConnection connection = userService.getDatabaseConnection(Long.valueOf(connectionId.toString()));
+        if (connection != null && connection.getCreatedBy().equals(user.getId())) {
+            return true;
+        }
+        
+        // Check specific permission
+        return userService.hasPermission(user.getId(), "database." + permission);
+    }
+    
+    private boolean checkAnalyticsReportPermission(UserPrincipal user, Serializable reportId, String permission) {
+        // Analysts and admins can access all reports
+        if (user.getAuthorities().stream().anyMatch(auth -> 
+            auth.getAuthority().equals("ROLE_ANALYST") || auth.getAuthority().equals("ROLE_ADMIN"))) {
+            return true;
+        }
+        
+        return userService.hasPermission(user.getId(), "analytics." + permission);
+    }
+    
+    private boolean checkUserManagementPermission(UserPrincipal user, Serializable userId, String permission) {
+        // Only admins can manage users
+        if (!user.getAuthorities().stream().anyMatch(auth -> auth.getAuthority().equals("ROLE_ADMIN"))) {
+            return false;
+        }
+        
+        // Users can always view/edit their own profile
+        if ("read".equals(permission) || "update".equals(permission)) {
+            return user.getId().equals(Long.valueOf(userId.toString()));
+        }
+        
+        return userService.hasPermission(user.getId(), "user." + permission);
+    }
+}
+
+@Service
+@Transactional
+public class SecurityService {
+    
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PermissionRepository permissionRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final RedisTemplate<String, String> redisTemplate;
+    
+    @PostConstruct
+    public void initializeDefaultRolesAndPermissions() {
+        createDefaultRoles();
+        createDefaultPermissions();
+        assignPermissionsToRoles();
+    }
+    
+    private void createDefaultRoles() {
+        for (RoleName roleName : RoleName.values()) {
+            if (!roleRepository.existsByName(roleName)) {
+                Role role = Role.builder()
+                    .name(roleName)
+                    .description(roleName.getDescription())
+                    .build();
+                roleRepository.save(role);
+            }
+        }
+    }
+    
+    private void createDefaultPermissions() {
+        List<String> permissions = Arrays.asList(
+            // Database permissions
+            "database.create", "database.read", "database.update", "database.delete",
+            "database.connect", "database.query", "database.admin",
+            
+            // Analytics permissions
+            "analytics.read", "analytics.create", "analytics.export",
+            "analytics.advanced", "analytics.ai",
+            
+            // User management permissions
+            "user.read", "user.create", "user.update", "user.delete",
+            "user.assign_roles", "user.manage_permissions",
+            
+            // System permissions
+            "system.admin", "system.monitor", "system.configure",
+            "system.backup", "system.restore",
+            
+            // Audit permissions
+            "audit.read", "audit.export", "audit.manage"
+        );
+        
+        for (String permName : permissions) {
+            if (!permissionRepository.existsByName(permName)) {
+                String[] parts = permName.split("\\.");
+                Permission permission = Permission.builder()
+                    .name(permName)
+                    .resource(parts[0])
+                    .action(parts[1])
+                    .description("Permission to " + parts[1] + " " + parts[0])
+                    .build();
+                permissionRepository.save(permission);
+            }
+        }
+    }
+    
+    private void assignPermissionsToRoles() {
+        // ADMIN - All permissions
+        Role adminRole = roleRepository.findByName(RoleName.ADMIN).orElseThrow();
+        Set<Permission> allPermissions = new HashSet<>(permissionRepository.findAll());
+        adminRole.setPermissions(allPermissions);
+        roleRepository.save(adminRole);
+        
+        // DB_MANAGER - Database management permissions
+        Role dbManagerRole = roleRepository.findByName(RoleName.DB_MANAGER).orElseThrow();
+        Set<Permission> dbManagerPermissions = permissionRepository.findByResourceIn(
+            Arrays.asList("database", "analytics", "system")).stream()
+            .filter(p -> !p.getName().contains("admin") && !p.getName().contains("delete"))
+            .collect(Collectors.toSet());
+        dbManagerRole.setPermissions(dbManagerPermissions);
+        roleRepository.save(dbManagerRole);
+        
+        // ANALYST - Analytics and read permissions
+        Role analystRole = roleRepository.findByName(RoleName.ANALYST).orElseThrow();
+        Set<Permission> analystPermissions = permissionRepository.findByResourceIn(
+            Arrays.asList("analytics", "database", "audit")).stream()
+            .filter(p -> p.getAction().equals("read") || p.getResource().equals("analytics"))
+            .collect(Collectors.toSet());
+        analystRole.setPermissions(analystPermissions);
+        roleRepository.save(analystRole);
+        
+        // USER - Basic read permissions
+        Role userRole = roleRepository.findByName(RoleName.USER).orElseThrow();
+        Set<Permission> userPermissions = permissionRepository.findByAction("read").stream()
+            .filter(p -> !p.getResource().equals("user") && !p.getResource().equals("system"))
+            .collect(Collectors.toSet());
+        userRole.setPermissions(userPermissions);
+        roleRepository.save(userRole);
+    }
+    
+    public void blacklistToken(String token) {
+        String tokenHash = DigestUtils.sha256Hex(token);
+        String key = "blacklist:token:" + tokenHash;
+        
+        // Calculate remaining TTL from token expiration
+        Date expiration = jwtUtil.getExpirationDateFromToken(token);
+        long ttl = expiration.getTime() - System.currentTimeMillis();
+        
+        if (ttl > 0) {
+            redisTemplate.opsForValue().set(key, "true", Duration.ofMillis(ttl));
+        }
+    }
+    
+    public void logoutUser(String username) {
+        // Blacklist all active tokens for the user
+        String pattern = "user:tokens:" + username + ":*";
+        Set<String> tokenKeys = redisTemplate.keys(pattern);
+        
+        if (tokenKeys != null) {
+            for (String tokenKey : tokenKeys) {
+                String token = redisTemplate.opsForValue().get(tokenKey);
+                if (token != null) {
+                    blacklistToken(token);
+                }
+            }
+            redisTemplate.delete(tokenKeys);
+        }
+        
+        // Clear user activity
+        redisTemplate.delete("user:activity:" + username);
+    }
+}
+\end{lstlisting}
+
+\section{Data Protection and Encryption}
+
+\subsection{Encryption Implementation}
+
+Comprehensive encryption for data at rest and in transit:
+
+\begin{lstlisting}[style=javastyle, caption=Data Encryption Implementation, label=lst:encryption_implementation]
+@Component
+@Slf4j
+public class EncryptionService {
+    
+    private final AESUtil aesUtil;
+    private final RSAUtil rsaUtil;
+    private final String encryptionKey;
+    
+    public EncryptionService(@Value("${app.security.encryption-key}") String encryptionKey) {
+        this.encryptionKey = encryptionKey;
+        this.aesUtil = new AESUtil(encryptionKey);
+        this.rsaUtil = new RSAUtil();
+    }
+    
+    @PostConstruct
+    public void initializeEncryption() {
+        try {
+            // Initialize RSA key pair if not exists
+            if (!rsaUtil.keyPairExists()) {
+                rsaUtil.generateKeyPair();
+                log.info("Generated new RSA key pair for encryption");
+            }
+        } catch (Exception e) {
+            log.error("Failed to initialize encryption", e);
+            throw new SecurityInitializationException("Encryption initialization failed", e);
+        }
+    }
+    
+    public String encryptSensitiveData(String plainText) {
+        if (plainText == null || plainText.isEmpty()) {
+            return plainText;
+        }
+        
+        try {
+            return aesUtil.encrypt(plainText);
+        } catch (Exception e) {
+            log.error("Failed to encrypt sensitive data", e);
+            throw new EncryptionException("Data encryption failed", e);
+        }
+    }
+    
+    public String decryptSensitiveData(String encryptedText) {
+        if (encryptedText == null || encryptedText.isEmpty()) {
+            return encryptedText;
+        }
+        
+        try {
+            return aesUtil.decrypt(encryptedText);
+        } catch (Exception e) {
+            log.error("Failed to decrypt sensitive data", e);
+            throw new EncryptionException("Data decryption failed", e);
+        }
+    }
+    
+    public String encryptWithPublicKey(String plainText) {
+        try {
+            return rsaUtil.encryptWithPublicKey(plainText);
+        } catch (Exception e) {
+            log.error("Failed to encrypt with public key", e);
+            throw new EncryptionException("Public key encryption failed", e);
+        }
+    }
+    
+    public String decryptWithPrivateKey(String encryptedText) {
+        try {
+            return rsaUtil.decryptWithPrivateKey(encryptedText);
+        } catch (Exception e) {
+            log.error("Failed to decrypt with private key", e);
+            throw new EncryptionException("Private key decryption failed", e);
+        }
+    }
+    
+    public String hashPassword(String password) {
+        return BCrypt.hashpw(password, BCrypt.gensalt(12));
+    }
+    
+    public boolean verifyPassword(String password, String hashedPassword) {
+        try {
+            return BCrypt.checkpw(password, hashedPassword);
+        } catch (Exception e) {
+            log.warn("Password verification failed", e);
+            return false;
+        }
+    }
+    
+    public String generateSecureToken() {
+        return aesUtil.generateSecureToken();
+    }
+    
+    public String maskSensitiveData(String data, MaskingType type) {
+        if (data == null || data.isEmpty()) {
+            return data;
+        }
+        
+        return switch (type) {
+            case EMAIL -> maskEmail(data);
+            case PHONE -> maskPhone(data);
+            case CREDIT_CARD -> maskCreditCard(data);
+            case SSN -> maskSSN(data);
+            case PASSWORD -> "********";
+            case DATABASE_PASSWORD -> "****";
+            default -> data.replaceAll(".(?=.{4})", "*");
+        };
+    }
+    
+    private String maskEmail(String email) {
+        if (!email.contains("@")) {
+            return email;
+        }
+        
+        String[] parts = email.split("@");
+        String localPart = parts[0];
+        String domainPart = parts[1];
+        
+        if (localPart.length() <= 2) {
+            return email;
+        }
+        
+        String maskedLocal = localPart.substring(0, 2) + 
+                           "*".repeat(localPart.length() - 2);
+        
+        return maskedLocal + "@" + domainPart;
+    }
+    
+    private String maskPhone(String phone) {
+        if (phone.length() < 4) {
+            return phone;
+        }
+        
+        return "*".repeat(phone.length() - 4) + phone.substring(phone.length() - 4);
+    }
+    
+    private String maskCreditCard(String cardNumber) {
+        String cleanCard = cardNumber.replaceAll("[^0-9]", "");
+        if (cleanCard.length() < 4) {
+            return cardNumber;
+        }
+        
+        return "*".repeat(cleanCard.length() - 4) + cleanCard.substring(cleanCard.length() - 4);
+    }
+    
+    private String maskSSN(String ssn) {
+        String cleanSSN = ssn.replaceAll("[^0-9]", "");
+        if (cleanSSN.length() != 9) {
+            return ssn;
+        }
+        
+        return "***-**-" + cleanSSN.substring(5);
+    }
+}
+
+@Component
+public class AESUtil {
+    
+    private static final String ALGORITHM = "AES";
+    private static final String TRANSFORMATION = "AES/GCM/NoPadding";
+    private static final int GCM_IV_LENGTH = 12;
+    private static final int GCM_TAG_LENGTH = 16;
+    
+    private final SecretKeySpec secretKey;
+    private final SecureRandom secureRandom;
+    
+    public AESUtil(String key) {
+        try {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            byte[] keyBytes = sha.digest(key.getBytes(StandardCharsets.UTF_8));
+            this.secretKey = new SecretKeySpec(keyBytes, ALGORITHM);
+            this.secureRandom = SecureRandom.getInstanceStrong();
+        } catch (Exception e) {
+            throw new SecurityInitializationException("Failed to initialize AES encryption", e);
+        }
+    }
+    
+    public String encrypt(String plainText) throws Exception {
+        Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+        
+        byte[] iv = new byte[GCM_IV_LENGTH];
+        secureRandom.nextBytes(iv);
+        
+        GCMParameterSpec gcmParameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH * 8, iv);
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey, gcmParameterSpec);
+        
+        byte[] encryptedText = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
+        
+        // Combine IV and encrypted text
+        byte[] encryptedWithIv = new byte[GCM_IV_LENGTH + encryptedText.length];
+        System.arraycopy(iv, 0, encryptedWithIv, 0, GCM_IV_LENGTH);
+        System.arraycopy(encryptedText, 0, encryptedWithIv, GCM_IV_LENGTH, encryptedText.length);
+        
+        return Base64.getEncoder().encodeToString(encryptedWithIv);
+    }
+    
+    public String decrypt(String encryptedText) throws Exception {
+        byte[] decodedText = Base64.getDecoder().decode(encryptedText);
+        
+        // Extract IV
+        byte[] iv = new byte[GCM_IV_LENGTH];
+        System.arraycopy(decodedText, 0, iv, 0, GCM_IV_LENGTH);
+        
+        // Extract encrypted data
+        byte[] encrypted = new byte[decodedText.length - GCM_IV_LENGTH];
+        System.arraycopy(decodedText, GCM_IV_LENGTH, encrypted, 0, encrypted.length);
+        
+        Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+        GCMParameterSpec gcmParameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH * 8, iv);
+        cipher.init(Cipher.DECRYPT_MODE, secretKey, gcmParameterSpec);
+        
+        byte[] decryptedText = cipher.doFinal(encrypted);
+        return new String(decryptedText, StandardCharsets.UTF_8);
+    }
+    
+    public String generateSecureToken() {
+        byte[] tokenBytes = new byte[32];
+        secureRandom.nextBytes(tokenBytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
+    }
+}
+
+// Database field encryption converter
+@Converter
+public class EncryptedStringConverter implements AttributeConverter<String, String> {
+    
+    private final EncryptionService encryptionService;
+    
+    public EncryptedStringConverter() {
+        this.encryptionService = ApplicationContextProvider.getBean(EncryptionService.class);
+    }
+    
+    @Override
+    public String convertToDatabaseColumn(String attribute) {
+        if (attribute == null) {
+            return null;
+        }
+        return encryptionService.encryptSensitiveData(attribute);
+    }
+    
+    @Override
+    public String convertToEntityAttribute(String dbData) {
+        if (dbData == null) {
+            return null;
+        }
+        return encryptionService.decryptSensitiveData(dbData);
+    }
+}
+
+// Usage in entity
+@Entity
+@Table(name = "database_connections")
+public class DatabaseConnection {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    // Other fields...
+    
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "password_encrypted")
+    private String password;
+    
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "connection_string_encrypted")
+    private String connectionString;
+    
+    // Getters and setters...
+}
+\end{lstlisting}
+
+\section{Input Validation and Security Headers}
+
+\subsection{Comprehensive Input Validation}
+
+Security-focused input validation and sanitization:
+
+\begin{lstlisting}[style=javastyle, caption=Input Validation and Security Implementation, label=lst:input_validation]
+@Component
+public class SecurityHeadersFilter implements Filter {
+    
+    @Override
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws IOException, ServletException {
+        
+        HttpServletResponse httpResponse = (HttpServletResponse) response;
+        
+        // Prevent clickjacking
+        httpResponse.setHeader("X-Frame-Options", "DENY");
+        
+        // Prevent MIME type sniffing
+        httpResponse.setHeader("X-Content-Type-Options", "nosniff");
+        
+        // Enable XSS protection
+        httpResponse.setHeader("X-XSS-Protection", "1; mode=block");
+        
+        // Enforce HTTPS
+        httpResponse.setHeader("Strict-Transport-Security", 
+            "max-age=31536000; includeSubDomains; preload");
+        
+        // Content Security Policy
+        httpResponse.setHeader("Content-Security-Policy",
+            "default-src 'self'; " +
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+            "style-src 'self' 'unsafe-inline' fonts.googleapis.com; " +
+            "font-src 'self' fonts.gstatic.com; " +
+            "img-src 'self' data: blob:; " +
+            "connect-src 'self' ws: wss:; " +
+            "frame-ancestors 'none'");
+        
+        // Referrer Policy
+        httpResponse.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+        
+        // Permissions Policy
+        httpResponse.setHeader("Permissions-Policy", 
+            "geolocation=(), microphone=(), camera=()");
+        
+        chain.doFilter(request, response);
+    }
+}
+
+@Component
+@Slf4j
+public class InputValidationService {
+    
+    private static final Pattern SQL_INJECTION_PATTERN = Pattern.compile(
+        "(?i)(union|select|insert|update|delete|drop|create|alter|exec|execute|script|javascript|vbscript|onload|onerror)",
+        Pattern.CASE_INSENSITIVE
+    );
+    
+    private static final Pattern XSS_PATTERN = Pattern.compile(
+        "(?i)(<script[^>]*>.*?</script>|javascript:|vbscript:|onload=|onerror=|<iframe|<object|<embed)",
+        Pattern.CASE_INSENSITIVE
+    );
+    
+    private static final Pattern PATH_TRAVERSAL_PATTERN = Pattern.compile(
+        "(\\.\\.[\\\\/]|[\\\\/]\\.\\.)",
+        Pattern.CASE_INSENSITIVE
+    );
+    
+    public void validateInput(String input, ValidationType type) {
+        if (input == null) {
+            return;
+        }
+        
+        switch (type) {
+            case SQL_QUERY -> validateSqlQuery(input);
+            case USER_INPUT -> validateUserInput(input);
+            case FILE_PATH -> validateFilePath(input);
+            case DATABASE_NAME -> validateDatabaseName(input);
+            case CONNECTION_STRING -> validateConnectionString(input);
+        }
+    }
+    
+    public void validateSqlQuery(String query) {
+        if (query == null || query.trim().isEmpty()) {
+            throw new SecurityValidationException("Query cannot be empty");
+        }
+        
+        // Check for basic SQL injection patterns
+        if (SQL_INJECTION_PATTERN.matcher(query).find()) {
+            String suspiciousPattern = extractSuspiciousPattern(query, SQL_INJECTION_PATTERN);
+            log.warn("Potential SQL injection attempt detected: {}", suspiciousPattern);
+            throw new SecurityValidationException("Query contains potentially dangerous content");
+        }
+        
+        // Check query length
+        if (query.length() > 10000) {
+            throw new SecurityValidationException("Query too long");
+        }
+        
+        // Ensure query starts with SELECT (read-only)
+        String trimmedQuery = query.trim().toUpperCase();
+        if (!trimmedQuery.startsWith("SELECT") && !trimmedQuery.startsWith("WITH")) {
+            throw new SecurityValidationException("Only SELECT queries are allowed");
+        }
+        
+        // Check for multiple statements
+        if (query.contains(";") && !query.trim().endsWith(";")) {
+            throw new SecurityValidationException("Multiple statements not allowed");
+        }
+        
+        // Check for comments that might hide malicious code
+        if (query.contains("--") || query.contains("/*")) {
+            throw new SecurityValidationException("Comments not allowed in queries");
+        }
+    }
+    
+    public void validateUserInput(String input) {
+        if (input == null) {
+            return;
+        }
+        
+        // Check for XSS patterns
+        if (XSS_PATTERN.matcher(input).find()) {
+            String suspiciousPattern = extractSuspiciousPattern(input, XSS_PATTERN);
+            log.warn("Potential XSS attempt detected: {}", suspiciousPattern);
+            throw new SecurityValidationException("Input contains potentially dangerous content");
+        }
+        
+        // Check input length
+        if (input.length() > 5000) {
+            throw new SecurityValidationException("Input too long");
+        }
+        
+        // Check for control characters
+        if (input.chars().anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t')) {
+            throw new SecurityValidationException("Input contains invalid control characters");
+        }
+    }
+    
+    public void validateFilePath(String path) {
+        if (path == null || path.trim().isEmpty()) {
+            throw new SecurityValidationException("File path cannot be empty");
+        }
+        
+        // Check for path traversal
+        if (PATH_TRAVERSAL_PATTERN.matcher(path).find()) {
+            log.warn("Path traversal attempt detected: {}", path);
+            throw new SecurityValidationException("Invalid file path");
+        }
+        
+        // Ensure path is within allowed directories
+        String normalizedPath = Paths.get(path).normalize().toString();
+        if (!normalizedPath.startsWith("/var/log/") && !normalizedPath.startsWith("/opt/app/logs/")) {
+            throw new SecurityValidationException("File path not in allowed directories");
+        }
+    }
+    
+    public void validateDatabaseName(String dbName) {
+        if (dbName == null || dbName.trim().isEmpty()) {
+            throw new SecurityValidationException("Database name cannot be empty");
+        }
+        
+        // Check for valid database name pattern
+        if (!dbName.matches("^[a-zA-Z][a-zA-Z0-9_]{0,63}$")) {
+            throw new SecurityValidationException("Invalid database name format");
+        }
+    }
+    
+    public void validateConnectionString(String connectionString) {
+        if (connectionString == null || connectionString.trim().isEmpty()) {
+            throw new SecurityValidationException("Connection string cannot be empty");
+        }
+        
+        // Remove sensitive information from logs
+        String sanitized = connectionString.replaceAll("(password|pwd)=[^;]*", "$1=***");
+        
+        // Check for valid connection string patterns
+        if (!connectionString.startsWith("jdbc:")) {
+            throw new SecurityValidationException("Invalid JDBC connection string");
+        }
+        
+        // Check for injection attempts in connection string
+        if (SQL_INJECTION_PATTERN.matcher(connectionString).find()) {
+            log.warn("Potential injection in connection string: {}", sanitized);
+            throw new SecurityValidationException("Connection string contains invalid content");
+        }
+    }
+    
+    public String sanitizeHtml(String input) {
+        if (input == null) {
+            return null;
+        }
+        
+        return Jsoup.clean(input, Safelist.basicWithImages()
+            .addTags("table", "thead", "tbody", "tr", "td", "th")
+            .addAttributes("table", "class", "style")
+            .addAttributes("td", "colspan", "rowspan")
+            .addAttributes("th", "colspan", "rowspan"));
+    }
+    
+    public String escapeHtml(String input) {
+        if (input == null) {
+            return null;
+        }
+        
+        return HtmlUtils.htmlEscape(input);
+    }
+    
+    private String extractSuspiciousPattern(String input, Pattern pattern) {
+        Matcher matcher = pattern.matcher(input);
+        if (matcher.find()) {
+            return matcher.group();
+        }
+        return "unknown";
+    }
+}
+
+public enum ValidationType {
+    SQL_QUERY,
+    USER_INPUT,
+    FILE_PATH,
+    DATABASE_NAME,
+    CONNECTION_STRING
+}
+
+// Rate limiting implementation
+@Component
+@Slf4j
+public class RateLimitingService {
+    
+    private final RedisTemplate<String, String> redisTemplate;
+    private final Map<String, RateLimitConfig> rateLimitConfigs;
+    
+    public RateLimitingService(RedisTemplate<String, String> redisTemplate) {
+        this.redisTemplate = redisTemplate;
+        this.rateLimitConfigs = initializeRateLimits();
+    }
+    
+    private Map<String, RateLimitConfig> initializeRateLimits() {
+        Map<String, RateLimitConfig> configs = new HashMap<>();
+        
+        // API endpoints rate limits
+        configs.put("/api/auth/login", new RateLimitConfig(5, Duration.ofMinutes(15))); // 5 attempts per 15 min
+        configs.put("/api/databases/query", new RateLimitConfig(100, Duration.ofMinutes(1))); // 100 queries per minute
+        configs.put("/api/analytics/analyze", new RateLimitConfig(10, Duration.ofMinutes(1))); // 10 analyses per minute
+        configs.put("global", new RateLimitConfig(1000, Duration.ofMinutes(1))); // 1000 requests per minute
+        
+        return configs;
+    }
+    
+    public boolean isAllowed(String clientIdentifier, String endpoint) {
+        RateLimitConfig config = rateLimitConfigs.getOrDefault(endpoint, rateLimitConfigs.get("global"));
+        
+        String key = "rate_limit:" + endpoint + ":" + clientIdentifier;
+        String count = redisTemplate.opsForValue().get(key);
+        
+        if (count == null) {
+            // First request
+            redisTemplate.opsForValue().set(key, "1", config.getTimeWindow());
+            return true;
+        }
+        
+        int currentCount = Integer.parseInt(count);
+        if (currentCount >= config.getMaxRequests()) {
+            log.warn("Rate limit exceeded for {} on endpoint {}: {} requests", 
+                    clientIdentifier, endpoint, currentCount);
+            return false;
+        }
+        
+        // Increment counter
+        redisTemplate.opsForValue().increment(key);
+        return true;
+    }
+    
+    @Data
+    @AllArgsConstructor
+    public static class RateLimitConfig {
+        private int maxRequests;
+        private Duration timeWindow;
+    }
+}
+\end{lstlisting}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{Security Dashboard}\\
+        \textcolor{darkgray}{Real-time security monitoring and threat detection}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Security Monitoring Dashboard}
+    \label{fig:security_dashboard}
+\end{figure}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{User Management Interface}\\
+        \textcolor{darkgray}{Role-based access control and user administration}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{User Management and RBAC Interface}
+    \label{fig:user_management_rbac}
+\end{figure}
+
+% Chapter 8: DevOps and Deployment
+\chapter{DevOps and Deployment}
+
+\section{CI/CD Pipeline Implementation}
+
+The Dynamic Database Connector employs modern DevOps practices with automated CI/CD pipelines for reliable, repeatable deployments across multiple environments.
+
+\subsection{GitHub Actions Workflow}
+
+\begin{lstlisting}[language=yaml, caption=Complete CI/CD Pipeline Configuration, label=lst:cicd_pipeline]
+name: Dynamic DB Connector CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: louay-ouledali/dynamic-db-connector
+
+jobs:
+  test-backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: testpass
+          POSTGRES_DB: testdb
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up JDK 21
+      uses: actions/setup-java@v3
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+    
+    - name: Cache Maven dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.m2
+        key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
+    
+    - name: Run backend tests
+      run: |
+        cd dynamic-db-connector
+        ./mvnw clean test
+    
+    - name: Generate test report
+      uses: dorny/test-reporter@v1
+      if: success() || failure()
+      with:
+        name: Maven Tests
+        path: dynamic-db-connector/target/surefire-reports/*.xml
+        reporter: java-junit
+
+  test-frontend:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '20'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+    
+    - name: Install dependencies
+      run: |
+        cd frontend
+        npm ci
+    
+    - name: Run frontend tests
+      run: |
+        cd frontend
+        npm run test -- --watch=false --browsers=ChromeHeadless
+    
+    - name: Run E2E tests
+      run: |
+        cd frontend
+        npm run e2e
+
+  build-and-push:
+    needs: [test-backend, test-frontend]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v2
+    
+    - name: Log in to Container Registry
+      uses: docker/login-action@v2
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v4
+      with:
+        images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}
+    
+    - name: Build and push backend image
+      uses: docker/build-push-action@v4
+      with:
+        context: ./dynamic-db-connector
+        push: true
+        tags: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-backend:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    - name: Build and push frontend image
+      uses: docker/build-push-action@v4
+      with:
+        context: ./frontend
+        push: true
+        tags: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-frontend:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    - name: Build and push model-api image
+      uses: docker/build-push-action@v4
+      with:
+        context: ./python-scripts/model_api
+        push: true
+        tags: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-model-api:latest
+
+  deploy-staging:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: staging
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Deploy to staging
+      run: |
+        echo "Deploying to staging environment"
+        # Add deployment scripts here
+
+  deploy-production:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Deploy to production
+      run: |
+        echo "Deploying to production environment"
+        # Add production deployment scripts here
+\end{lstlisting}
+
+\section{Container Orchestration}
+
+\subsection{Kubernetes Deployment}
+
+\begin{lstlisting}[language=yaml, caption=Production Kubernetes Configuration, label=lst:k8s_production]
+# Namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dynamic-db-connector
+  labels:
+    name: dynamic-db-connector
+---
+# ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: dynamic-db-connector
+data:
+  SPRING_PROFILES_ACTIVE: "production"
+  LOGGING_LEVEL_ROOT: "INFO"
+  SERVER_PORT: "8080"
+  MODEL_API_URL: "http://model-api-service:5001"
+---
+# Secret
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secrets
+  namespace: dynamic-db-connector
+type: Opaque
+data:
+  JWT_SECRET: <base64-encoded-jwt-secret>
+  DB_PASSWORD: <base64-encoded-db-password>
+  REDIS_PASSWORD: <base64-encoded-redis-password>
+---
+# Backend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: dynamic-db-connector
+  labels:
+    app: backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+      - name: backend
+        image: ghcr.io/louay-ouledali/dynamic-db-connector-backend:latest
+        ports:
+        - containerPort: 8080
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: SPRING_PROFILES_ACTIVE
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: JWT_SECRET
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8080
+          initialDelaySeconds: 60
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /actuator/ready
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+---
+# Backend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+  namespace: dynamic-db-connector
+spec:
+  selector:
+    app: backend
+  ports:
+  - port: 8080
+    targetPort: 8080
+  type: ClusterIP
+---
+# Frontend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: dynamic-db-connector
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+      - name: frontend
+        image: ghcr.io/louay-ouledali/dynamic-db-connector-frontend:latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "250m"
+---
+# Ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app-ingress
+  namespace: dynamic-db-connector
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+spec:
+  tls:
+  - hosts:
+    - dynamic-db.yourdomain.com
+    secretName: app-tls
+  rules:
+  - host: dynamic-db.yourdomain.com
+    http:
+      paths:
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: backend-service
+            port:
+              number: 8080
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend-service
+            port:
+              number: 80
+\end{lstlisting}
+
+% Chapter 9: Testing and Quality Assurance
+\chapter{Testing and Quality Assurance}
+
+\section{Testing Strategy}
+
+The Dynamic Database Connector implements comprehensive testing across all application layers, ensuring reliability, security, and performance.
+
+\subsection{Backend Testing Implementation}
+
+\begin{lstlisting}[style=javastyle, caption=Comprehensive Backend Testing, label=lst:backend_testing]
+@SpringBootTest
+@TestPropertySource(properties = {
+    "spring.datasource.url=jdbc:h2:mem:testdb",
+    "spring.jpa.hibernate.ddl-auto=create-drop",
+    "app.security.jwt-secret=test-secret-key-for-testing-purposes-only",
+    "app.security.jwt-expiration-ms=86400000"
+})
+class DatabaseConnectionServiceTest {
+    
+    @Autowired
+    private DatabaseConnectionService connectionService;
+    
+    @Autowired
+    private TestRestTemplate restTemplate;
+    
+    @MockBean
+    private AuditService auditService;
+    
+    @Test
+    @DisplayName("Should create database connection successfully")
+    void shouldCreateDatabaseConnectionSuccessfully() {
+        // Given
+        DatabaseConnectionConfig config = DatabaseConnectionConfig.builder()
+            .name("Test MySQL Connection")
+            .type("MySQL")
+            .host("localhost")
+            .port(3306)
+            .database("testdb")
+            .username("testuser")
+            .password("testpass")
+            .build();
+        
+        // When
+        Connection connection = connectionService.createConnection(config);
+        
+        // Then
+        assertThat(connection).isNotNull();
+        verify(auditService).logConnectionCreated(config);
+    }
+    
+    @Test
+    @DisplayName("Should handle connection failure gracefully")
+    void shouldHandleConnectionFailureGracefully() {
+        // Given
+        DatabaseConnectionConfig invalidConfig = DatabaseConnectionConfig.builder()
+            .name("Invalid Connection")
+            .type("MySQL")
+            .host("invalid-host")
+            .port(3306)
+            .database("testdb")
+            .username("testuser")
+            .password("testpass")
+            .build();
+        
+        // When & Then
+        assertThatThrownBy(() -> connectionService.createConnection(invalidConfig))
+            .isInstanceOf(DatabaseConnectionException.class)
+            .hasMessageContaining("Failed to create database connection");
+    }
+}
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+class DatabaseControllerIntegrationTest {
+    
+    @Autowired
+    private TestRestTemplate restTemplate;
+    
+    @Autowired
+    private JwtUtil jwtUtil;
+    
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("Should create database connection via REST API")
+    void shouldCreateDatabaseConnectionViaRestAPI() {
+        // Given
+        DatabaseConnectionRequest request = DatabaseConnectionRequest.builder()
+            .name("Integration Test Connection")
+            .type("H2")
+            .host("localhost")
+            .port(9092)
+            .database("testdb")
+            .username("sa")
+            .password("password")
+            .build();
+        
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("Authorization", "Bearer " + generateTestToken());
+        HttpEntity<DatabaseConnectionRequest> entity = new HttpEntity<>(request, headers);
+        
+        // When
+        ResponseEntity<ConnectionResponse> response = restTemplate.postForEntity(
+            "/api/databases/connections", entity, ConnectionResponse.class);
+        
+        // Then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getName()).isEqualTo("Integration Test Connection");
+    }
+    
+    private String generateTestToken() {
+        UserPrincipal testUser = new UserPrincipal(1L, "testuser", "test@example.com", 
+            Arrays.asList(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        return jwtUtil.generateJwtToken(testUser);
+    }
+}
+\end{lstlisting}
+
+% Chapter 10: Performance and Monitoring
+\chapter{Performance and Monitoring}
+
+\section{Performance Optimization}
+
+\subsection{Database Performance Tuning}
+
+\begin{lstlisting}[style=javastyle, caption=Performance Monitoring Implementation, label=lst:performance_monitoring]
+@Component
+@Slf4j
+public class PerformanceMonitoringService {
+    
+    private final MeterRegistry meterRegistry;
+    private final DatabaseConnectionService connectionService;
+    
+    @EventListener
+    public void handleQueryExecution(QueryExecutionEvent event) {
+        // Record query execution metrics
+        Timer.Sample sample = Timer.start(meterRegistry);
+        sample.stop(Timer.builder("database.query.duration")
+            .tag("connection_type", event.getConnectionType())
+            .tag("status", event.getStatus())
+            .register(meterRegistry));
+        
+        // Record query count
+        Counter.builder("database.query.count")
+            .tag("connection_type", event.getConnectionType())
+            .tag("status", event.getStatus())
+            .register(meterRegistry)
+            .increment();
+    }
+    
+    @Scheduled(fixedRate = 30000) // Every 30 seconds
+    public void collectSystemMetrics() {
+        // Collect JVM metrics
+        Runtime runtime = Runtime.getRuntime();
+        long totalMemory = runtime.totalMemory();
+        long freeMemory = runtime.freeMemory();
+        long usedMemory = totalMemory - freeMemory;
+        
+        Gauge.builder("jvm.memory.used")
+            .register(meterRegistry, usedMemory);
+        
+        Gauge.builder("jvm.memory.free")
+            .register(meterRegistry, freeMemory);
+        
+        // Collect active connection metrics
+        int activeConnections = connectionService.getActiveConnectionCount();
+        Gauge.builder("database.connections.active")
+            .register(meterRegistry, activeConnections);
+    }
+}
+\end{lstlisting}
+
+% Chapter 11: User Interface Design
+\chapter{User Interface Design}
+
+\section{Material Design Implementation}
+
+The Dynamic Database Connector frontend implements Google's Material Design principles to provide an intuitive, accessible, and visually appealing user interface.
+
+\subsection{Component Design System}
+
+\begin{lstlisting}[style=typescriptstyle, caption=Design System Implementation, label=lst:design_system]
+export interface Theme {
+  primary: string;
+  secondary: string;
+  accent: string;
+  warn: string;
+  background: string;
+  surface: string;
+  onPrimary: string;
+  onSecondary: string;
+  onBackground: string;
+  onSurface: string;
+}
+
+export const lightTheme: Theme = {
+  primary: '#2196F3',
+  secondary: '#03DAC6',
+  accent: '#FF9800',
+  warn: '#F44336',
+  background: '#FAFAFA',
+  surface: '#FFFFFF',
+  onPrimary: '#FFFFFF',
+  onSecondary: '#000000',
+  onBackground: '#000000',
+  onSurface: '#000000'
+};
+
+export const darkTheme: Theme = {
+  primary: '#BB86FC',
+  secondary: '#03DAC6',
+  accent: '#CF6679',
+  warn: '#CF6679',
+  background: '#121212',
+  surface: '#1E1E1E',
+  onPrimary: '#000000',
+  onSecondary: '#000000',
+  onBackground: '#FFFFFF',
+  onSurface: '#FFFFFF'
+};
+\end{lstlisting}
+
+% Chapter 12: Future Enhancements
+\chapter{Future Enhancements and Roadmap}
+
+\section{Planned Enhancements}
+
+The Dynamic Database Connector roadmap includes several strategic enhancements to expand functionality and improve user experience.
+
+\subsection{AI and Machine Learning Enhancements}
+
+\begin{itemize}
+    \item \textbf{Advanced Anomaly Detection:} Implementation of time-series anomaly detection using deep learning models
+    \item \textbf{Predictive Analytics:} Database performance prediction using historical data patterns
+    \item \textbf{Natural Language Query Interface:} Text-to-SQL conversion using large language models
+    \item \textbf{Automated Query Optimization:} AI-powered query optimization suggestions
+\end{itemize}
+
+\subsection{Database Platform Expansion}
+
+\begin{itemize}
+    \item \textbf{NoSQL Database Support:} MongoDB, Cassandra, and DynamoDB connectivity
+    \item \textbf{Cloud Database Integration:} Native support for cloud database services
+    \item \textbf{Time-Series Databases:} InfluxDB and TimescaleDB integration
+    \item \textbf{Graph Databases:} Neo4j and Amazon Neptune support
+\end{itemize}
+
+\subsection{Enterprise Features}
+
+\begin{itemize}
+    \item \textbf{Advanced Security:} Integration with enterprise identity providers (LDAP, Active Directory, SAML)
+    \item \textbf{Compliance Tools:} GDPR, SOX, and HIPAA compliance reporting
+    \item \textbf{Multi-tenancy:} Support for multiple organizations with data isolation
+    \item \textbf{Advanced Backup:} Automated backup and disaster recovery capabilities
+\end{itemize}
+
+\section{Technology Evolution}
+
+\subsection{Performance Improvements}
+
+\begin{itemize}
+    \item \textbf{WebAssembly Integration:} Client-side data processing using WebAssembly
+    \item \textbf{Edge Computing:} Distributed processing for reduced latency
+    \item \textbf{Advanced Caching:} Intelligent caching with machine learning
+    \item \textbf{Streaming Analytics:} Real-time data stream processing
+\end{itemize}
+
+% References and Appendices
+\chapter*{References}
+\addcontentsline{toc}{chapter}{References}
+
+\begin{thebibliography}{20}
+
+\bibitem{spring_boot}
+Pivotal Software, Inc. (2024). \textit{Spring Boot Reference Guide}. Retrieved from https://docs.spring.io/spring-boot/docs/current/reference/html/
+
+\bibitem{angular}
+Google LLC. (2024). \textit{Angular Documentation}. Retrieved from https://angular.io/docs
+
+\bibitem{material_design}
+Google LLC. (2024). \textit{Material Design Guidelines}. Retrieved from https://material.io/design
+
+\bibitem{docker}
+Docker, Inc. (2024). \textit{Docker Documentation}. Retrieved from https://docs.docker.com/
+
+\bibitem{kubernetes}
+The Kubernetes Authors. (2024). \textit{Kubernetes Documentation}. Retrieved from https://kubernetes.io/docs/
+
+\bibitem{rabbitmq}
+VMware, Inc. (2024). \textit{RabbitMQ Documentation}. Retrieved from https://www.rabbitmq.com/documentation.html
+
+\bibitem{redis}
+Redis Ltd. (2024). \textit{Redis Documentation}. Retrieved from https://redis.io/documentation
+
+\bibitem{lda_paper}
+Blei, D. M., Ng, A. Y., \& Jordan, M. I. (2003). Latent dirichlet allocation. \textit{Journal of Machine Learning Research}, 3, 993-1022.
+
+\bibitem{mistral}
+Jiang, A. Q., et al. (2023). Mistral 7B. \textit{arXiv preprint arXiv:2310.06825}.
+
+\bibitem{jwt}
+Jones, M., Bradley, J., \& Sakimura, N. (2015). \textit{JSON Web Token (JWT)} (RFC 7519). Internet Engineering Task Force.
+
+\bibitem{oauth2}
+Hardt, D. (2012). \textit{The OAuth 2.0 Authorization Framework} (RFC 6749). Internet Engineering Task Force.
+
+\bibitem{sql_server}
+Microsoft Corporation. (2024). \textit{SQL Server Documentation}. Retrieved from https://docs.microsoft.com/en-us/sql/
+
+\bibitem{mysql}
+Oracle Corporation. (2024). \textit{MySQL Documentation}. Retrieved from https://dev.mysql.com/doc/
+
+\bibitem{postgresql}
+The PostgreSQL Global Development Group. (2024). \textit{PostgreSQL Documentation}. Retrieved from https://www.postgresql.org/docs/
+
+\bibitem{hikari}
+Nurkiewicz, T., \& Christensen, B. (2024). \textit{HikariCP Documentation}. Retrieved from https://github.com/brettwooldridge/HikariCP
+
+\bibitem{typescript}
+Microsoft Corporation. (2024). \textit{TypeScript Documentation}. Retrieved from https://www.typescriptlang.org/docs/
+
+\bibitem{rxjs}
+ReactiveX Contributors. (2024). \textit{RxJS Documentation}. Retrieved from https://rxjs.dev/
+
+\bibitem{nginx}
+Nginx, Inc. (2024). \textit{Nginx Documentation}. Retrieved from https://nginx.org/en/docs/
+
+\bibitem{prometheus}
+The Prometheus Authors. (2024). \textit{Prometheus Documentation}. Retrieved from https://prometheus.io/docs/
+
+\bibitem{grafana}
+Grafana Labs. (2024). \textit{Grafana Documentation}. Retrieved from https://grafana.com/docs/
+
+\end{thebibliography}
+
+% Appendices
+\appendix
+
+\chapter{System Requirements}
+
+\section{Hardware Requirements}
+
+\subsection{Minimum Requirements}
+\begin{itemize}
+    \item \textbf{CPU:} 4 cores, 2.4 GHz
+    \item \textbf{RAM:} 8 GB
+    \item \textbf{Storage:} 50 GB SSD
+    \item \textbf{Network:} 1 Gbps
+\end{itemize}
+
+\subsection{Recommended Requirements}
+\begin{itemize}
+    \item \textbf{CPU:} 8 cores, 3.0 GHz
+    \item \textbf{RAM:} 16 GB
+    \item \textbf{Storage:} 200 GB NVMe SSD
+    \item \textbf{Network:} 10 Gbps
+\end{itemize}
+
+\section{Software Requirements}
+
+\begin{itemize}
+    \item \textbf{Operating System:} Linux (Ubuntu 20.04+, CentOS 8+, RHEL 8+)
+    \item \textbf{Container Runtime:} Docker 20.10+
+    \item \textbf{Orchestration:} Kubernetes 1.24+
+    \item \textbf{Java Runtime:} OpenJDK 21+
+    \item \textbf{Node.js:} 20.0+
+    \item \textbf{Python:} 3.9+
+\end{itemize}
+
+\chapter{Configuration Examples}
+
+\section{Production Configuration}
+
+\begin{lstlisting}[language=yaml, caption=Production Environment Configuration]
+# application-production.yml
+spring:
+  datasource:
+    url: jdbc:sqlserver://prod-sql-server:1433;databaseName=dynamic_db_prod
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 50
+      minimum-idle: 10
+      connection-timeout: 30000
+      
+  redis:
+    host: prod-redis-cluster
+    port: 6379
+    password: ${REDIS_PASSWORD}
+    timeout: 2000ms
+    
+  rabbitmq:
+    host: prod-rabbitmq-cluster
+    port: 5672
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+
+app:
+  security:
+    jwt-secret: ${JWT_SECRET}
+    jwt-expiration-ms: 86400000
+  
+  cors:
+    allowed-origins: https://dynamic-db.yourdomain.com
+    
+logging:
+  level:
+    com.example.dynamicdbconnector: INFO
+    org.springframework.security: WARN
+\end{lstlisting}
+
+\chapter{API Reference}
+
+\section{REST API Endpoints}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|l|l|l|}
+        \hline
+        \textbf{Method} & \textbf{Endpoint} & \textbf{Description} & \textbf{Auth} \\
+        \hline
+        POST & /api/auth/login & User authentication & No \\
+        \hline
+        GET & /api/databases/connections & List connections & Yes \\
+        \hline
+        POST & /api/databases/connections & Create connection & Yes \\
+        \hline
+        POST & /api/analytics/analyze & Analyze logs & Yes \\
+        \hline
+        GET & /api/analytics/insights & Get insights & Yes \\
+        \hline
+        GET & /actuator/health & Health check & No \\
+        \hline
+    \end{tabular}
+    \caption{Main API Endpoints}
+    \label{tab:api_endpoints}
+\end{table}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{Complete System Overview}\\
+        \textcolor{darkgray}{Final system demonstration with all components}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Complete Dynamic DB Connector System Overview}
+    \label{fig:complete_system_overview}
+\end{figure}
+
+% End of document
 \end{document}
