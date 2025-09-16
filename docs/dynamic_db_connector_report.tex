@@ -1726,9 +1726,2242 @@ public class AuditService {
     \label{fig:spring_boot_dashboard}
 \end{figure}
 
-The Spring Boot backend provides a robust foundation for the Dynamic Database Connector, implementing enterprise-grade patterns for scalability, security, and maintainability while supporting the complex requirements of multi-database management and AI-powered analytics.
+% Chapter 4: Frontend Development with Angular
+\chapter{Frontend Development with Angular}
 
-% End of Chapter 3
+\section{Angular 20 Framework Implementation}
+
+The Dynamic Database Connector frontend leverages Angular 20 to deliver a modern, responsive, and accessible user interface. The implementation follows Angular best practices, Material Design principles, and provides a comprehensive single-page application (SPA) experience.
+
+\subsection{Project Structure and Architecture}
+
+The Angular application follows a modular architecture with feature-based organization:
+
+\begin{lstlisting}[style=typescriptstyle, caption=Angular Project Structure, label=lst:angular_structure]
+src/
+├── app/
+│   ├── core/                    // Core services and guards
+│   │   ├── guards/
+│   │   ├── interceptors/
+│   │   └── services/
+│   ├── shared/                  // Shared components and utilities
+│   │   ├── components/
+│   │   ├── directives/
+│   │   ├── pipes/
+│   │   └── models/
+│   ├── features/                // Feature modules
+│   │   ├── dashboard/
+│   │   ├── database-management/
+│   │   ├── analytics/
+│   │   ├── user-management/
+│   │   └── monitoring/
+│   ├── layout/                  // Layout components
+│   │   ├── header/
+│   │   ├── sidebar/
+│   │   └── footer/
+│   └── app.module.ts
+├── assets/                      // Static assets
+├── environments/                // Environment configurations
+└── styles/                      // Global styles and themes
+\end{lstlisting}
+
+\subsection{Main Application Module}
+
+The root module configuration establishes the application foundation:
+
+\begin{lstlisting}[style=typescriptstyle, caption=App Module Configuration, label=lst:app_module]
+import { NgModule } from '@angular/core';
+import { BrowserModule } from '@angular/platform-browser';
+import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+import { HttpClientModule, HTTP_INTERCEPTORS } from '@angular/common/http';
+import { ServiceWorkerModule } from '@angular/service-worker';
+
+import { AppRoutingModule } from './app-routing.module';
+import { AppComponent } from './app.component';
+import { CoreModule } from './core/core.module';
+import { SharedModule } from './shared/shared.module';
+import { LayoutModule } from './layout/layout.module';
+
+// Material Design imports
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
+
+@NgModule({
+  declarations: [
+    AppComponent
+  ],
+  imports: [
+    BrowserModule,
+    BrowserAnimationsModule,
+    HttpClientModule,
+    AppRoutingModule,
+    
+    // Core and Shared modules
+    CoreModule,
+    SharedModule,
+    LayoutModule,
+    
+    // Material Design modules
+    MatToolbarModule,
+    MatSidenavModule,
+    MatIconModule,
+    MatButtonModule,
+    MatSnackBarModule,
+    
+    // Progressive Web App support
+    ServiceWorkerModule.register('ngsw-worker.js', {
+      enabled: environment.production,
+      registrationStrategy: 'registerWhenStable:30000'
+    })
+  ],
+  providers: [
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: AuthInterceptor,
+      multi: true
+    },
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: ErrorInterceptor,
+      multi: true
+    },
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: LoadingInterceptor,
+      multi: true
+    }
+  ],
+  bootstrap: [AppComponent]
+})
+export class AppModule { }
+\end{lstlisting}
+
+\section{Component Architecture}
+
+\subsection{Smart and Dumb Components Pattern}
+
+The application implements the smart/dumb component pattern for maintainability:
+
+\begin{lstlisting}[style=typescriptstyle, caption=Smart Component Example - Database Dashboard, label=lst:smart_component]
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Observable, Subject, combineLatest } from 'rxjs';
+import { map, takeUntil, startWith } from 'rxjs/operators';
+
+import { DatabaseService } from '../../core/services/database.service';
+import { MetricsService } from '../../core/services/metrics.service';
+import { WebSocketService } from '../../core/services/websocket.service';
+
+@Component({
+  selector: 'app-database-dashboard',
+  template: `
+    <div class="dashboard-container">
+      <app-metrics-cards 
+        [metrics]="metrics$ | async"
+        (refreshClicked)="onRefreshMetrics()">
+      </app-metrics-cards>
+      
+      <app-database-grid
+        [databases]="databases$ | async"
+        [loading]="loading$ | async"
+        (connectionSelected)="onConnectionSelected($event)"
+        (testConnection)="onTestConnection($event)">
+      </app-database-grid>
+      
+      <app-real-time-charts
+        [chartData]="realTimeData$ | async"
+        [updateInterval]="chartUpdateInterval">
+      </app-real-time-charts>
+    </div>
+  `,
+  styleUrls: ['./database-dashboard.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class DatabaseDashboardComponent implements OnInit, OnDestroy {
+  
+  private destroy$ = new Subject<void>();
+  
+  // Observable streams
+  databases$: Observable<DatabaseConnection[]>;
+  metrics$: Observable<DashboardMetrics>;
+  realTimeData$: Observable<ChartData>;
+  loading$: Observable<boolean>;
+  
+  chartUpdateInterval = 5000; // 5 seconds
+  
+  constructor(
+    private databaseService: DatabaseService,
+    private metricsService: MetricsService,
+    private wsService: WebSocketService
+  ) {}
+  
+  ngOnInit(): void {
+    this.initializeDataStreams();
+    this.subscribeToRealTimeUpdates();
+  }
+  
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+  
+  private initializeDataStreams(): void {
+    // Database connections
+    this.databases$ = this.databaseService.getConnections().pipe(
+      startWith([]),
+      takeUntil(this.destroy$)
+    );
+    
+    // Dashboard metrics
+    this.metrics$ = this.metricsService.getDashboardMetrics().pipe(
+      startWith(null),
+      takeUntil(this.destroy$)
+    );
+    
+    // Loading state
+    this.loading$ = combineLatest([
+      this.databaseService.loading$,
+      this.metricsService.loading$
+    ]).pipe(
+      map(([dbLoading, metricsLoading]) => dbLoading || metricsLoading),
+      startWith(false),
+      takeUntil(this.destroy$)
+    );
+  }
+  
+  private subscribeToRealTimeUpdates(): void {
+    // Real-time chart data from WebSocket
+    this.realTimeData$ = this.wsService.connect('/topic/metrics').pipe(
+      map(data => this.transformToChartData(data)),
+      startWith(null),
+      takeUntil(this.destroy$)
+    );
+  }
+  
+  onRefreshMetrics(): void {
+    this.metricsService.refreshMetrics();
+  }
+  
+  onConnectionSelected(connection: DatabaseConnection): void {
+    this.databaseService.selectConnection(connection.id);
+  }
+  
+  onTestConnection(connectionId: string): void {
+    this.databaseService.testConnection(connectionId).subscribe({
+      next: (result) => {
+        // Handle successful test
+        this.showSuccessMessage(`Connection test successful: ${result.responseTime}ms`);
+      },
+      error: (error) => {
+        this.showErrorMessage(`Connection test failed: ${error.message}`);
+      }
+    });
+  }
+  
+  private transformToChartData(data: any): ChartData {
+    return {
+      labels: data.timestamps,
+      datasets: [
+        {
+          label: 'Active Connections',
+          data: data.activeConnections,
+          borderColor: '#2196F3',
+          backgroundColor: 'rgba(33, 150, 243, 0.1)'
+        },
+        {
+          label: 'Query Rate (queries/sec)',
+          data: data.queryRate,
+          borderColor: '#4CAF50',
+          backgroundColor: 'rgba(76, 175, 80, 0.1)'
+        }
+      ]
+    };
+  }
+  
+  private showSuccessMessage(message: string): void {
+    // Implementation for success notification
+  }
+  
+  private showErrorMessage(message: string): void {
+    // Implementation for error notification
+  }
+}
+\end{lstlisting}
+
+\subsection{Presentation Components}
+
+Dumb components focus purely on presentation:
+
+\begin{lstlisting}[style=typescriptstyle, caption=Presentation Component - Metrics Cards, label=lst:presentation_component]
+import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
+
+export interface MetricCard {
+  title: string;
+  value: number | string;
+  unit?: string;
+  trend?: 'up' | 'down' | 'stable';
+  color: 'primary' | 'accent' | 'warn';
+  icon: string;
+}
+
+@Component({
+  selector: 'app-metrics-cards',
+  template: `
+    <div class="metrics-container">
+      <div class="metrics-header">
+        <h2>System Metrics</h2>
+        <button mat-icon-button (click)="refreshClicked.emit()" 
+                matTooltip="Refresh metrics">
+          <mat-icon>refresh</mat-icon>
+        </button>
+      </div>
+      
+      <div class="metrics-grid" *ngIf="metrics; else loadingTemplate">
+        <mat-card 
+          *ngFor="let metric of metrics.cards; trackBy: trackByTitle"
+          class="metric-card"
+          [class]="'metric-card--' + metric.color">
+          
+          <mat-card-content>
+            <div class="metric-content">
+              <div class="metric-icon">
+                <mat-icon [color]="metric.color">{{ metric.icon }}</mat-icon>
+              </div>
+              
+              <div class="metric-details">
+                <div class="metric-value">
+                  {{ metric.value }}
+                  <span class="metric-unit" *ngIf="metric.unit">{{ metric.unit }}</span>
+                </div>
+                <div class="metric-title">{{ metric.title }}</div>
+                
+                <div class="metric-trend" *ngIf="metric.trend">
+                  <mat-icon 
+                    [class]="'trend-' + metric.trend"
+                    [matTooltip]="getTrendTooltip(metric.trend)">
+                    {{ getTrendIcon(metric.trend) }}
+                  </mat-icon>
+                </div>
+              </div>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      </div>
+      
+      <ng-template #loadingTemplate>
+        <div class="loading-container">
+          <mat-spinner diameter="50"></mat-spinner>
+          <p>Loading metrics...</p>
+        </div>
+      </ng-template>
+    </div>
+  `,
+  styleUrls: ['./metrics-cards.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class MetricsCardsComponent {
+  
+  @Input() metrics: { cards: MetricCard[] } | null = null;
+  @Output() refreshClicked = new EventEmitter<void>();
+  
+  trackByTitle(index: number, metric: MetricCard): string {
+    return metric.title;
+  }
+  
+  getTrendIcon(trend: string): string {
+    switch (trend) {
+      case 'up': return 'trending_up';
+      case 'down': return 'trending_down';
+      case 'stable': return 'trending_flat';
+      default: return 'help';
+    }
+  }
+  
+  getTrendTooltip(trend: string): string {
+    switch (trend) {
+      case 'up': return 'Trending upward';
+      case 'down': return 'Trending downward';
+      case 'stable': return 'Stable';
+      default: return 'Unknown trend';
+    }
+  }
+}
+\end{lstlisting}
+
+\section{Routing and Navigation}
+
+\subsection{Route Configuration}
+
+The application implements lazy-loaded feature modules for optimal performance:
+
+\begin{lstlisting}[style=typescriptstyle, caption=App Routing Configuration, label=lst:app_routing]
+import { NgModule } from '@angular/core';
+import { RouterModule, Routes } from '@angular/router';
+
+import { AuthGuard } from './core/guards/auth.guard';
+import { RoleGuard } from './core/guards/role.guard';
+import { LayoutComponent } from './layout/layout.component';
+
+const routes: Routes = [
+  {
+    path: '',
+    redirectTo: '/dashboard',
+    pathMatch: 'full'
+  },
+  {
+    path: 'login',
+    loadChildren: () => import('./features/auth/auth.module').then(m => m.AuthModule)
+  },
+  {
+    path: '',
+    component: LayoutComponent,
+    canActivate: [AuthGuard],
+    children: [
+      {
+        path: 'dashboard',
+        loadChildren: () => import('./features/dashboard/dashboard.module').then(m => m.DashboardModule),
+        data: { title: 'Dashboard', breadcrumb: 'Dashboard' }
+      },
+      {
+        path: 'databases',
+        loadChildren: () => import('./features/database-management/database-management.module')
+          .then(m => m.DatabaseManagementModule),
+        canActivate: [RoleGuard],
+        data: { 
+          title: 'Database Management', 
+          breadcrumb: 'Databases',
+          roles: ['USER', 'ADMIN', 'DB_MANAGER']
+        }
+      },
+      {
+        path: 'analytics',
+        loadChildren: () => import('./features/analytics/analytics.module').then(m => m.AnalyticsModule),
+        canActivate: [RoleGuard],
+        data: { 
+          title: 'Analytics', 
+          breadcrumb: 'Analytics',
+          roles: ['ANALYST', 'ADMIN']
+        }
+      },
+      {
+        path: 'monitoring',
+        loadChildren: () => import('./features/monitoring/monitoring.module').then(m => m.MonitoringModule),
+        data: { title: 'System Monitoring', breadcrumb: 'Monitoring' }
+      },
+      {
+        path: 'users',
+        loadChildren: () => import('./features/user-management/user-management.module')
+          .then(m => m.UserManagementModule),
+        canActivate: [RoleGuard],
+        data: { 
+          title: 'User Management', 
+          breadcrumb: 'Users',
+          roles: ['ADMIN']
+        }
+      }
+    ]
+  },
+  {
+    path: '**',
+    loadChildren: () => import('./features/not-found/not-found.module').then(m => m.NotFoundModule)
+  }
+];
+
+@NgModule({
+  imports: [RouterModule.forRoot(routes, {
+    enableTracing: false, // Set to true for debugging
+    preloadingStrategy: PreloadAllModules,
+    scrollPositionRestoration: 'top',
+    anchorScrolling: 'enabled'
+  })],
+  exports: [RouterModule]
+})
+export class AppRoutingModule { }
+\end{lstlisting}
+
+\subsection{Route Guards}
+
+Security and role-based access control implementation:
+
+\begin{lstlisting}[style=typescriptstyle, caption=Authentication Guard, label=lst:auth_guard]
+import { Injectable } from '@angular/core';
+import { 
+  CanActivate, 
+  CanActivateChild, 
+  Router, 
+  ActivatedRouteSnapshot, 
+  RouterStateSnapshot 
+} from '@angular/router';
+import { Observable, of } from 'rxjs';
+import { map, catchError } from 'rxjs/operators';
+
+import { AuthService } from '../services/auth.service';
+import { NotificationService } from '../services/notification.service';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class AuthGuard implements CanActivate, CanActivateChild {
+  
+  constructor(
+    private authService: AuthService,
+    private router: Router,
+    private notificationService: NotificationService
+  ) {}
+  
+  canActivate(
+    route: ActivatedRouteSnapshot,
+    state: RouterStateSnapshot
+  ): Observable<boolean> {
+    return this.checkAuth(state.url);
+  }
+  
+  canActivateChild(
+    route: ActivatedRouteSnapshot,
+    state: RouterStateSnapshot
+  ): Observable<boolean> {
+    return this.checkAuth(state.url);
+  }
+  
+  private checkAuth(url: string): Observable<boolean> {
+    return this.authService.isAuthenticated().pipe(
+      map(isAuthenticated => {
+        if (isAuthenticated) {
+          return true;
+        } else {
+          this.notificationService.showWarning('Please log in to access this page');
+          this.router.navigate(['/login'], { 
+            queryParams: { returnUrl: url } 
+          });
+          return false;
+        }
+      }),
+      catchError((error) => {
+        console.error('Authentication check failed:', error);
+        this.router.navigate(['/login']);
+        return of(false);
+      })
+    );
+  }
+}
+\end{lstlisting}
+
+\section{State Management}
+
+\subsection{Service-Based State Management}
+
+The application uses service-based state management with RxJS:
+
+\begin{lstlisting}[style=typescriptstyle, caption=Database Service with State Management, label=lst:database_service]
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { BehaviorSubject, Observable, throwError } from 'rxjs';
+import { map, catchError, tap, finalize } from 'rxjs/operators';
+
+import { environment } from '../../../environments/environment';
+import { DatabaseConnection, ConnectionTest, QueryResult } from '../models/database.models';
+
+export interface DatabaseState {
+  connections: DatabaseConnection[];
+  selectedConnection: DatabaseConnection | null;
+  loading: boolean;
+  error: string | null;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class DatabaseService {
+  
+  private readonly baseUrl = `${environment.apiUrl}/api/databases`;
+  
+  // State management
+  private state$ = new BehaviorSubject<DatabaseState>({
+    connections: [],
+    selectedConnection: null,
+    loading: false,
+    error: null
+  });
+  
+  // Public observables
+  readonly connections$ = this.state$.pipe(map(state => state.connections));
+  readonly selectedConnection$ = this.state$.pipe(map(state => state.selectedConnection));
+  readonly loading$ = this.state$.pipe(map(state => state.loading));
+  readonly error$ = this.state$.pipe(map(state => state.error));
+  
+  constructor(private http: HttpClient) {
+    this.loadConnections();
+  }
+  
+  // Getters for current state values
+  get currentState(): DatabaseState {
+    return this.state$.value;
+  }
+  
+  get connections(): DatabaseConnection[] {
+    return this.currentState.connections;
+  }
+  
+  get selectedConnection(): DatabaseConnection | null {
+    return this.currentState.selectedConnection;
+  }
+  
+  // State update methods
+  private updateState(partialState: Partial<DatabaseState>): void {
+    const currentState = this.currentState;
+    const newState = { ...currentState, ...partialState };
+    this.state$.next(newState);
+  }
+  
+  private setLoading(loading: boolean): void {
+    this.updateState({ loading, error: loading ? null : this.currentState.error });
+  }
+  
+  private setError(error: string | null): void {
+    this.updateState({ error, loading: false });
+  }
+  
+  // API methods
+  loadConnections(): Observable<DatabaseConnection[]> {
+    this.setLoading(true);
+    
+    return this.http.get<DatabaseConnection[]>(`${this.baseUrl}/connections`).pipe(
+      tap(connections => {
+        this.updateState({ 
+          connections, 
+          loading: false, 
+          error: null 
+        });
+      }),
+      catchError(error => {
+        this.setError(`Failed to load connections: ${error.message}`);
+        return throwError(() => error);
+      }),
+      finalize(() => this.setLoading(false))
+    );
+  }
+  
+  createConnection(connectionData: Partial<DatabaseConnection>): Observable<DatabaseConnection> {
+    this.setLoading(true);
+    
+    return this.http.post<DatabaseConnection>(`${this.baseUrl}/connections`, connectionData).pipe(
+      tap(newConnection => {
+        const connections = [...this.connections, newConnection];
+        this.updateState({ 
+          connections, 
+          loading: false, 
+          error: null 
+        });
+      }),
+      catchError(error => {
+        this.setError(`Failed to create connection: ${error.message}`);
+        return throwError(() => error);
+      }),
+      finalize(() => this.setLoading(false))
+    );
+  }
+  
+  testConnection(connectionId: string): Observable<ConnectionTest> {
+    return this.http.post<ConnectionTest>(`${this.baseUrl}/connections/${connectionId}/test`, {}).pipe(
+      catchError(error => {
+        this.setError(`Connection test failed: ${error.message}`);
+        return throwError(() => error);
+      })
+    );
+  }
+  
+  executeQuery(connectionId: string, query: string, maxRows?: number): Observable<QueryResult> {
+    const payload = { query, maxRows: maxRows || 1000 };
+    
+    return this.http.post<QueryResult>(`${this.baseUrl}/connections/${connectionId}/query`, payload).pipe(
+      catchError(error => {
+        this.setError(`Query execution failed: ${error.message}`);
+        return throwError(() => error);
+      })
+    );
+  }
+  
+  selectConnection(connectionId: string): void {
+    const connection = this.connections.find(conn => conn.id === connectionId);
+    this.updateState({ selectedConnection: connection || null });
+  }
+  
+  deleteConnection(connectionId: string): Observable<void> {
+    this.setLoading(true);
+    
+    return this.http.delete<void>(`${this.baseUrl}/connections/${connectionId}`).pipe(
+      tap(() => {
+        const connections = this.connections.filter(conn => conn.id !== connectionId);
+        const selectedConnection = this.selectedConnection?.id === connectionId 
+          ? null 
+          : this.selectedConnection;
+        
+        this.updateState({ 
+          connections, 
+          selectedConnection, 
+          loading: false, 
+          error: null 
+        });
+      }),
+      catchError(error => {
+        this.setError(`Failed to delete connection: ${error.message}`);
+        return throwError(() => error);
+      }),
+      finalize(() => this.setLoading(false))
+    );
+  }
+  
+  // Utility methods
+  refreshConnections(): void {
+    this.loadConnections().subscribe();
+  }
+  
+  clearError(): void {
+    this.setError(null);
+  }
+}
+\end{lstlisting}
+
+\section{Material Design Implementation}
+
+\subsection{Theme Configuration}
+
+Custom Material Design theme implementation:
+
+\begin{lstlisting}[style=typescriptstyle, caption=Material Theme Configuration, label=lst:material_theme]
+// material-theme.scss
+@use '@angular/material' as mat;
+@include mat.core();
+
+// Define custom color palettes
+$primary-palette: mat.define-palette(mat.$blue-palette, 600, 100, 900);
+$accent-palette: mat.define-palette(mat.$orange-palette, 500, 100, 900);
+$warn-palette: mat.define-palette(mat.$red-palette, 500, 100, 900);
+
+// Create light theme
+$light-theme: mat.define-light-theme((
+  color: (
+    primary: $primary-palette,
+    accent: $accent-palette,
+    warn: $warn-palette,
+  ),
+  typography: mat.define-typography-config(
+    $font-family: '"Roboto", "Helvetica Neue", sans-serif',
+    $headline-1: mat.define-typography-level(32px, 48px, 400),
+    $headline-2: mat.define-typography-level(28px, 40px, 400),
+    $headline-3: mat.define-typography-level(24px, 32px, 400),
+    $body-1: mat.define-typography-level(16px, 24px, 400),
+    $body-2: mat.define-typography-level(14px, 20px, 400),
+    $caption: mat.define-typography-level(12px, 16px, 400),
+  ),
+  density: 0
+));
+
+// Create dark theme
+$dark-theme: mat.define-dark-theme((
+  color: (
+    primary: $primary-palette,
+    accent: $accent-palette,
+    warn: $warn-palette,
+  ),
+  typography: mat.define-typography-config(),
+  density: 0
+));
+
+// Apply themes
+@include mat.all-component-themes($light-theme);
+
+.dark-theme {
+  @include mat.all-component-colors($dark-theme);
+}
+
+// Custom component styles
+.mat-toolbar {
+  &.primary-toolbar {
+    background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
+    color: white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+}
+
+.mat-card {
+  &.metric-card {
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+    
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+    
+    &--primary {
+      border-left: 4px solid mat.get-color-from-palette($primary-palette, 500);
+    }
+    
+    &--accent {
+      border-left: 4px solid mat.get-color-from-palette($accent-palette, 500);
+    }
+    
+    &--warn {
+      border-left: 4px solid mat.get-color-from-palette($warn-palette, 500);
+    }
+  }
+}
+\end{lstlisting}
+
+\subsection{Responsive Layout Components}
+
+Responsive layout implementation using Angular Flex Layout:
+
+\begin{lstlisting}[style=typescriptstyle, caption=Responsive Layout Component, label=lst:responsive_layout]
+import { Component, OnInit, ViewChild } from '@angular/core';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { MatSidenav } from '@angular/material/sidenav';
+import { Observable } from 'rxjs';
+import { map, shareReplay } from 'rxjs/operators';
+
+import { AuthService } from '../core/services/auth.service';
+import { ThemeService } from '../core/services/theme.service';
+
+@Component({
+  selector: 'app-layout',
+  template: `
+    <mat-sidenav-container class="sidenav-container">
+      <!-- Mobile/Tablet Sidenav -->
+      <mat-sidenav 
+        #drawer 
+        class="sidenav"
+        fixedInViewport
+        [attr.role]="(isHandset$ | async) ? 'dialog' : 'navigation'"
+        [mode]="(isHandset$ | async) ? 'over' : 'side'"
+        [opened]="(isHandset$ | async) === false">
+        
+        <app-sidebar 
+          [isHandset]="isHandset$ | async"
+          (navigationClicked)="closeSidenavIfMobile()">
+        </app-sidebar>
+      </mat-sidenav>
+      
+      <!-- Main Content -->
+      <mat-sidenav-content>
+        <!-- Header -->
+        <mat-toolbar color="primary" class="primary-toolbar">
+          <button
+            type="button"
+            aria-label="Toggle sidenav"
+            mat-icon-button
+            (click)="drawer.toggle()"
+            *ngIf="isHandset$ | async">
+            <mat-icon aria-label="Side nav toggle icon">menu</mat-icon>
+          </button>
+          
+          <span class="app-title">Dynamic DB Connector</span>
+          
+          <div class="toolbar-spacer"></div>
+          
+          <!-- Theme Toggle -->
+          <button 
+            mat-icon-button 
+            (click)="toggleTheme()"
+            [matTooltip]="(isDarkTheme$ | async) ? 'Switch to light theme' : 'Switch to dark theme'">
+            <mat-icon>{{ (isDarkTheme$ | async) ? 'light_mode' : 'dark_mode' }}</mat-icon>
+          </button>
+          
+          <!-- User Menu -->
+          <app-user-menu></app-user-menu>
+        </mat-toolbar>
+        
+        <!-- Breadcrumb -->
+        <app-breadcrumb></app-breadcrumb>
+        
+        <!-- Main Content Area -->
+        <main class="main-content" [class.is-mobile]="isHandset$ | async">
+          <router-outlet></router-outlet>
+        </main>
+        
+        <!-- Footer -->
+        <app-footer></app-footer>
+      </mat-sidenav-content>
+    </mat-sidenav-container>
+  `,
+  styleUrls: ['./layout.component.scss']
+})
+export class LayoutComponent implements OnInit {
+  
+  @ViewChild('drawer') drawer!: MatSidenav;
+  
+  isHandset$: Observable<boolean> = this.breakpointObserver.observe(Breakpoints.Handset)
+    .pipe(
+      map(result => result.matches),
+      shareReplay()
+    );
+  
+  isDarkTheme$: Observable<boolean>;
+  
+  constructor(
+    private breakpointObserver: BreakpointObserver,
+    private authService: AuthService,
+    private themeService: ThemeService
+  ) {
+    this.isDarkTheme$ = this.themeService.isDarkTheme$;
+  }
+  
+  ngOnInit(): void {
+    // Initialize theme
+    this.themeService.initializeTheme();
+  }
+  
+  toggleTheme(): void {
+    this.themeService.toggleTheme();
+  }
+  
+  closeSidenavIfMobile(): void {
+    this.isHandset$.subscribe(isHandset => {
+      if (isHandset && this.drawer) {
+        this.drawer.close();
+      }
+    });
+  }
+}
+\end{lstlisting}
+
+\section{Real-time Features}
+
+\subsection{WebSocket Service Implementation}
+
+Real-time data updates using WebSocket connections:
+
+\begin{lstlisting}[style=typescriptstyle, caption=WebSocket Service, label=lst:websocket_service]
+import { Injectable } from '@angular/core';
+import { Observable, Subject, timer } from 'rxjs';
+import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
+import { retryWhen, tap, delayWhen, take, catchError } from 'rxjs/operators';
+
+import { environment } from '../../../environments/environment';
+import { AuthService } from './auth.service';
+
+export interface WebSocketMessage {
+  type: string;
+  data: any;
+  timestamp: number;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class WebSocketService {
+  
+  private socket$: WebSocketSubject<any> | null = null;
+  private messagesSubject$ = new Subject<WebSocketMessage>();
+  private isConnected = false;
+  
+  public messages$ = this.messagesSubject$.asObservable();
+  
+  constructor(private authService: AuthService) {}
+  
+  connect(topic?: string): Observable<any> {
+    if (!this.socket$ || this.socket$.closed) {
+      this.socket$ = this.getNewWebSocket();
+      
+      this.socket$.pipe(
+        retryWhen(errors => 
+          errors.pipe(
+            tap(error => console.error('WebSocket error:', error)),
+            delayWhen(() => timer(5000)) // Retry after 5 seconds
+          )
+        ),
+        catchError(error => {
+          console.error('WebSocket connection failed:', error);
+          throw error;
+        })
+      ).subscribe({
+        next: (message) => {
+          this.messagesSubject$.next(message);
+        },
+        error: (error) => {
+          console.error('WebSocket error:', error);
+          this.isConnected = false;
+        },
+        complete: () => {
+          console.log('WebSocket connection closed');
+          this.isConnected = false;
+        }
+      });
+    }
+    
+    // Subscribe to specific topic if provided
+    if (topic) {
+      this.sendMessage({
+        type: 'SUBSCRIBE',
+        topic: topic,
+        timestamp: Date.now()
+      });
+    }
+    
+    return this.messages$.pipe(
+      // Filter messages for specific topic if provided
+      topic ? filter((message: any) => message.topic === topic) : tap()
+    );
+  }
+  
+  private getNewWebSocket(): WebSocketSubject<any> {
+    const wsUrl = environment.wsUrl || environment.apiUrl.replace('http', 'ws');
+    const token = this.authService.getToken();
+    
+    return webSocket({
+      url: `${wsUrl}/websocket?token=${token}`,
+      openObserver: {
+        next: () => {
+          console.log('WebSocket connection established');
+          this.isConnected = true;
+        }
+      },
+      closeObserver: {
+        next: () => {
+          console.log('WebSocket connection closed');
+          this.isConnected = false;
+        }
+      }
+    });
+  }
+  
+  sendMessage(message: any): void {
+    if (this.socket$ && this.isConnected) {
+      this.socket$.next(message);
+    } else {
+      console.warn('WebSocket is not connected. Message not sent:', message);
+    }
+  }
+  
+  close(): void {
+    if (this.socket$) {
+      this.socket$.complete();
+      this.socket$ = null;
+      this.isConnected = false;
+    }
+  }
+  
+  // Subscribe to real-time database metrics
+  subscribeToMetrics(): Observable<any> {
+    return this.connect('/topic/metrics');
+  }
+  
+  // Subscribe to real-time alerts
+  subscribeToAlerts(): Observable<any> {
+    return this.connect('/topic/alerts');
+  }
+  
+  // Subscribe to connection status updates
+  subscribeToConnectionStatus(): Observable<any> {
+    return this.connect('/topic/connections');
+  }
+}
+\end{lstlisting}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{Angular Frontend Main Dashboard}\\
+        \textcolor{darkgray}{Modern Material Design interface with real-time metrics}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Angular Frontend Dashboard Interface}
+    \label{fig:angular_dashboard}
+\end{figure}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{Database Connection Management Interface}\\
+        \textcolor{darkgray}{Multi-database connection setup and testing interface}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Database Connection Management Interface}
+    \label{fig:db_connection_ui}
+\end{figure}
+
+% Chapter 5: AI/ML Components and Intelligent Analytics
+\chapter{AI/ML Components and Intelligent Analytics}
+
+\section{Artificial Intelligence Architecture}
+
+The Dynamic Database Connector integrates sophisticated AI/ML capabilities to provide intelligent log analysis, pattern recognition, and automated insights generation. The system employs a hybrid approach combining statistical topic modeling (LDA) with large language model (Mistral 7B) enhancement for comprehensive log analytics.
+
+\subsection{AI/ML Technology Stack}
+
+The AI components are implemented using modern Python libraries and frameworks:
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|l|l|l|}
+        \hline
+        \textbf{Component} & \textbf{Technology} & \textbf{Version} & \textbf{Purpose} \\
+        \hline
+        Topic Modeling & Gensim & 4.3.0+ & LDA implementation \\
+        \hline
+        Text Processing & NLTK & 3.8+ & NLP preprocessing \\
+        \hline
+        Data Manipulation & Pandas & 2.0+ & Data analysis \\
+        \hline
+        Numerical Computing & NumPy & 1.24+ & Mathematical operations \\
+        \hline
+        Large Language Model & Mistral 7B & via Ollama & Contextual analysis \\
+        \hline
+        Web Framework & Flask & 2.3+ & API endpoint serving \\
+        \hline
+        Database Connectivity & PyODBC & 4.0+ & SQL Server integration \\
+        \hline
+        HTTP Requests & Requests & 2.31+ & External API calls \\
+        \hline
+    \end{tabular}
+    \caption{AI/ML Technology Stack Components}
+    \label{tab:ai_tech_stack}
+\end{table}
+
+\subsection{AI Service Architecture}
+
+The AI components follow a microservices architecture pattern:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[node distance=2cm]
+        \node (api) [startstop] {Model API Service};
+        \node (lda) [process, below left of=api, xshift=-2cm] {LDA Engine};
+        \node (mistral) [process, below right of=api, xshift=2cm] {Mistral 7B LLM};
+        \node (preprocessing) [process, below of=api] {Text Preprocessing};
+        \node (cache) [decision, below of=preprocessing] {Redis Cache};
+        \node (db) [process, below of=cache] {Analytics Database};
+        
+        \draw [arrow] (api) -- (lda);
+        \draw [arrow] (api) -- (mistral);
+        \draw [arrow] (api) -- (preprocessing);
+        \draw [arrow] (preprocessing) -- (cache);
+        \draw [arrow] (cache) -- (db);
+        \draw [arrow] (lda) -- (cache);
+        \draw [arrow] (mistral) -- (cache);
+    \end{tikzpicture}
+    \caption{AI/ML Service Architecture}
+    \label{fig:ai_architecture}
+\end{figure}
+
+\section{Latent Dirichlet Allocation (LDA) Implementation}
+
+\subsection{LDA Topic Modeling Engine}
+
+The core LDA implementation provides statistical topic discovery in database log files:
+
+\begin{lstlisting}[style=pythonstyle, caption=LDA Topic Modeling Implementation, label=lst:lda_implementation]
+#!/usr/bin/env python3
+"""LDA Topic Modeling Engine for Database Log Analysis."""
+
+import re
+import logging
+from typing import List, Dict, Tuple, Any, Optional
+from dataclasses import dataclass
+from datetime import datetime
+
+import numpy as np
+import pandas as pd
+import nltk
+from nltk.corpus import stopwords
+from nltk.stem import WordNetLemmatizer
+from nltk.tokenize import word_tokenize
+from nltk import pos_tag
+
+import gensim
+from gensim import corpora
+from gensim.models import LdaModel, CoherenceModel, Phrases
+from gensim.models.phrases import Phraser
+
+@dataclass
+class TopicModelingResult:
+    """Results from LDA topic modeling analysis."""
+    num_topics: int
+    coherence_score: float
+    topics: Dict[str, Any]
+    model_metadata: Dict[str, Any]
+    processing_stats: Dict[str, Any]
+
+class LDATopicModeler:
+    """Advanced LDA topic modeling for database log analysis."""
+    
+    def __init__(self):
+        self.logger = logging.getLogger(__name__)
+        self.stop_words = set(stopwords.words('english'))
+        self.lemmatizer = WordNetLemmatizer()
+        
+        # Database-specific stop words
+        self.db_stop_words = {
+            'database', 'db', 'sql', 'query', 'table', 'column', 'row',
+            'connection', 'server', 'client', 'error', 'warning', 'info',
+            'debug', 'log', 'message', 'time', 'timestamp', 'date'
+        }
+        
+        # POS tag mapping for lemmatization
+        self.tag_dict = {
+            'J': 'a',  # adjective
+            'N': 'n',  # noun
+            'V': 'v',  # verb
+            'R': 'r'   # adverb
+        }
+    
+    def preprocess_text(self, text: str) -> List[str]:
+        """
+        Comprehensive text preprocessing for database logs.
+        
+        Args:
+            text: Raw log text to preprocess
+            
+        Returns:
+            List of preprocessed tokens
+        """
+        if not text or not isinstance(text, str):
+            return []
+        
+        # Convert to lowercase
+        text = text.lower()
+        
+        # Remove database-specific patterns
+        text = self._remove_db_patterns(text)
+        
+        # Remove URLs and file paths
+        text = re.sub(r'(\b\w:[\w\\.]*)|(https?://\S+)', '', text)
+        
+        # Remove timestamps
+        text = re.sub(r'(\d{4}-\d{2}-\d{2})|(\d{2}:\d{2}:\d{2})', '', text)
+        
+        # Remove punctuation and numbers
+        text = re.sub(r'[^\w\s]', ' ', text)
+        text = re.sub(r'\d+', ' ', text)
+        
+        # Tokenize
+        tokens = word_tokenize(text)
+        
+        # POS tagging and lemmatization
+        tagged_tokens = pos_tag(tokens)
+        
+        processed_tokens = []
+        for word, tag in tagged_tokens:
+            if (len(word) > 2 and 
+                word not in self.stop_words and 
+                word not in self.db_stop_words and
+                word.isalpha()):
+                
+                # Get POS for lemmatization
+                pos = self.tag_dict.get(tag[0].upper(), 'n')
+                lemmatized = self.lemmatizer.lemmatize(word, pos)
+                processed_tokens.append(lemmatized)
+        
+        return processed_tokens
+    
+    def _remove_db_patterns(self, text: str) -> str:
+        """Remove database-specific patterns from text."""
+        patterns = [
+            r'\b\d+ms\b',  # Time measurements
+            r'\b\w+\.\w+\.\w+\b',  # Package names
+            r'\b[A-Z_]+\b',  # Constants
+            r'\bmem:\d+\b',  # Memory references
+            r'\bid:\d+\b',  # ID references
+        ]
+        
+        for pattern in patterns:
+            text = re.sub(pattern, ' ', text)
+        
+        return text
+    
+    def create_bigrams_trigrams(self, texts: List[List[str]]) -> List[List[str]]:
+        """
+        Create bigrams and trigrams for better topic coherence.
+        
+        Args:
+            texts: List of tokenized texts
+            
+        Returns:
+            Texts with bigrams and trigrams
+        """
+        # Build bigrams
+        bigram = Phrases(texts, min_count=3, threshold=10, delimiter=b'_')
+        bigram_mod = Phraser(bigram)
+        
+        # Build trigrams
+        trigram = Phrases(bigram_mod[texts], threshold=10, delimiter=b'_')
+        trigram_mod = Phraser(trigram)
+        
+        # Apply bigrams and trigrams
+        texts_bigrams = [bigram_mod[doc] for doc in texts]
+        texts_trigrams = [trigram_mod[bigram_mod[doc]] for doc in texts]
+        
+        return texts_trigrams
+    
+    def perform_lda_analysis(self, 
+                           texts: List[str], 
+                           min_topics: int = 2, 
+                           max_topics: int = 10,
+                           optimize_coherence: bool = True) -> TopicModelingResult:
+        """
+        Perform comprehensive LDA topic modeling analysis.
+        
+        Args:
+            texts: List of log text entries
+            min_topics: Minimum number of topics to test
+            max_topics: Maximum number of topics to test
+            optimize_coherence: Whether to optimize for coherence score
+            
+        Returns:
+            TopicModelingResult with analysis results
+        """
+        start_time = datetime.now()
+        
+        self.logger.info(f"Starting LDA analysis on {len(texts)} log entries")
+        
+        # Step 1: Preprocess texts
+        self.logger.info("Preprocessing texts...")
+        processed_texts = [self.preprocess_text(text) for text in texts]
+        processed_texts = [tokens for tokens in processed_texts if tokens]
+        
+        if len(processed_texts) < min_topics:
+            raise ValueError(f"Insufficient data: need at least {min_topics} valid texts")
+        
+        # Step 2: Create bigrams/trigrams
+        self.logger.info("Creating bigrams and trigrams...")
+        texts_processed = self.create_bigrams_trigrams(processed_texts)
+        
+        # Step 3: Create dictionary and corpus
+        self.logger.info("Creating dictionary and corpus...")
+        dictionary = corpora.Dictionary(texts_processed)
+        
+        # Filter extremes
+        dictionary.filter_extremes(no_below=2, no_above=0.5, keep_n=10000)
+        
+        # Create corpus
+        corpus = [dictionary.doc2bow(text) for text in texts_processed]
+        
+        # Step 4: Find optimal number of topics
+        if optimize_coherence:
+            optimal_topics, best_model, coherence_scores = self._find_optimal_topics(
+                corpus, dictionary, texts_processed, min_topics, max_topics
+            )
+        else:
+            # Use middle value if not optimizing
+            optimal_topics = (min_topics + max_topics) // 2
+            best_model = self._train_lda_model(corpus, dictionary, optimal_topics)
+            coherence_scores = []
+        
+        # Step 5: Extract results
+        self.logger.info(f"Extracting results for {optimal_topics} topics...")
+        topics_data = self._extract_topic_data(best_model, corpus, texts, dictionary)
+        
+        # Calculate final coherence score
+        coherence_model = CoherenceModel(
+            model=best_model, 
+            texts=texts_processed, 
+            dictionary=dictionary, 
+            coherence='c_v'
+        )
+        final_coherence = coherence_model.get_coherence()
+        
+        # Prepare metadata
+        processing_time = (datetime.now() - start_time).total_seconds()
+        
+        model_metadata = {
+            'num_topics': optimal_topics,
+            'vocab_size': len(dictionary),
+            'corpus_size': len(corpus),
+            'preprocessing_method': 'nltk_with_bigrams',
+            'coherence_optimization': optimize_coherence,
+            'coherence_scores': coherence_scores
+        }
+        
+        processing_stats = {
+            'total_texts': len(texts),
+            'processed_texts': len(processed_texts),
+            'processing_time_seconds': processing_time,
+            'texts_per_second': len(processed_texts) / processing_time if processing_time > 0 else 0
+        }
+        
+        result = TopicModelingResult(
+            num_topics=optimal_topics,
+            coherence_score=final_coherence,
+            topics=topics_data,
+            model_metadata=model_metadata,
+            processing_stats=processing_stats
+        )
+        
+        self.logger.info(f"LDA analysis completed in {processing_time:.2f} seconds")
+        self.logger.info(f"Final coherence score: {final_coherence:.4f}")
+        
+        return result
+    
+    def _find_optimal_topics(self, 
+                           corpus: List, 
+                           dictionary: corpora.Dictionary,
+                           texts: List[List[str]], 
+                           min_topics: int, 
+                           max_topics: int) -> Tuple[int, LdaModel, List[Tuple[int, float]]]:
+        """Find optimal number of topics using coherence score."""
+        
+        self.logger.info(f"Optimizing topic count from {min_topics} to {max_topics}")
+        
+        coherence_scores = []
+        models = []
+        
+        for num_topics in range(min_topics, max_topics + 1):
+            self.logger.info(f"Testing {num_topics} topics...")
+            
+            # Train model
+            model = self._train_lda_model(corpus, dictionary, num_topics)
+            models.append(model)
+            
+            # Calculate coherence
+            coherence_model = CoherenceModel(
+                model=model, 
+                texts=texts, 
+                dictionary=dictionary, 
+                coherence='c_v'
+            )
+            coherence_score = coherence_model.get_coherence()
+            coherence_scores.append((num_topics, coherence_score))
+            
+            self.logger.info(f"Coherence score for {num_topics} topics: {coherence_score:.4f}")
+        
+        # Find best model
+        best_idx = max(range(len(coherence_scores)), key=lambda i: coherence_scores[i][1])
+        best_num_topics = coherence_scores[best_idx][0]
+        best_model = models[best_idx]
+        
+        self.logger.info(f"Optimal number of topics: {best_num_topics}")
+        
+        return best_num_topics, best_model, coherence_scores
+    
+    def _train_lda_model(self, 
+                        corpus: List, 
+                        dictionary: corpora.Dictionary, 
+                        num_topics: int) -> LdaModel:
+        """Train LDA model with specified parameters."""
+        
+        return LdaModel(
+            corpus=corpus,
+            id2word=dictionary,
+            num_topics=num_topics,
+            random_state=42,
+            passes=10,
+            alpha='auto',
+            per_word_topics=True,
+            minimum_probability=0.01
+        )
+    
+    def _extract_topic_data(self, 
+                          model: LdaModel, 
+                          corpus: List, 
+                          original_texts: List[str],
+                          dictionary: corpora.Dictionary) -> Dict[str, Any]:
+        """Extract comprehensive topic data from trained model."""
+        
+        topics_data = {}
+        
+        for topic_id in range(model.num_topics):
+            # Get topic keywords with probabilities
+            topic_words = model.show_topic(topic_id, topn=10)
+            keywords = [word for word, prob in topic_words]
+            keyword_probs = topic_words
+            
+            # Find documents strongly associated with this topic
+            topic_docs = []
+            for doc_idx, doc in enumerate(corpus):
+                doc_topics = model.get_document_topics(doc, minimum_probability=0.1)
+                
+                for tid, confidence in doc_topics:
+                    if tid == topic_id and confidence > 0.3:
+                        topic_docs.append({
+                            'doc_idx': doc_idx,
+                            'text': original_texts[doc_idx][:200] + '...' if len(original_texts[doc_idx]) > 200 else original_texts[doc_idx],
+                            'confidence': confidence
+                        })
+            
+            # Sort by confidence
+            topic_docs.sort(key=lambda x: x['confidence'], reverse=True)
+            topic_docs = topic_docs[:5]  # Keep top 5 documents
+            
+            topics_data[str(topic_id)] = {
+                'keywords': keywords,
+                'keyword_probs': keyword_probs,
+                'documents': topic_docs,
+                'doc_count': len([doc for doc in topic_docs if doc['confidence'] > 0.3])
+            }
+        
+        return topics_data
+
+# Example usage and testing
+if __name__ == "__main__":
+    # Configure logging
+    logging.basicConfig(level=logging.INFO)
+    
+    # Sample database log entries for testing
+    sample_logs = [
+        "Connection timeout after 30 seconds to database mysql-prod",
+        "HikariPool-1 - Connection is not available, request timed out after 30001ms",
+        "Could not get JDBC Connection; nested exception is java.sql.SQLException: Connection timed out",
+        "Slow query detected: SELECT * FROM users WHERE created_date > '2023-01-01' took 45 seconds",
+        "Query performance degraded on table transactions, current response time: 12 seconds",
+        "OutOfMemoryError: Java heap space during large data export operation",
+        "Garbage collection overhead limit exceeded in database connection pool",
+        "Maximum connection pool size reached: 100 active connections",
+        "Deadlock detected between sessions 123 and 456 on table orders",
+        "Table lock timeout expired for table inventory, operation cancelled"
+    ]
+    
+    # Initialize LDA modeler
+    modeler = LDATopicModeler()
+    
+    # Perform analysis
+    result = modeler.perform_lda_analysis(sample_logs, min_topics=2, max_topics=5)
+    
+    # Display results
+    print(f"\nLDA Analysis Results:")
+    print(f"Number of topics: {result.num_topics}")
+    print(f"Coherence score: {result.coherence_score:.4f}")
+    print(f"Processing time: {result.processing_stats['processing_time_seconds']:.2f} seconds")
+    
+    for topic_id, topic_data in result.topics.items():
+        print(f"\nTopic {topic_id}:")
+        print(f"Keywords: {', '.join(topic_data['keywords'])}")
+        print(f"Document count: {topic_data['doc_count']}")
+\end{lstlisting}
+
+\section{Mistral 7B Integration}
+
+\subsection{Local LLM Deployment}
+
+The system integrates Mistral 7B through Ollama for local, privacy-preserving language model processing:
+
+\begin{lstlisting}[style=pythonstyle, caption=Mistral 7B Integration Service, label=lst:mistral_integration]
+#!/usr/bin/env python3
+"""Mistral 7B LLM Integration for Enhanced Log Analysis."""
+
+import json
+import logging
+import time
+from typing import Dict, List, Any, Optional
+from dataclasses import dataclass
+from datetime import datetime
+
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+@dataclass
+class AIInsight:
+    """AI-generated insight from Mistral 7B analysis."""
+    topic_id: str
+    title: str
+    summary: str
+    severity: str
+    root_cause: str
+    business_impact: str
+    immediate_actions: List[str]
+    prevention_steps: List[str]
+    affected_components: List[str]
+    confidence_score: float
+    analysis_timestamp: datetime
+
+class MistralLLMService:
+    """Service for interacting with Mistral 7B via Ollama."""
+    
+    def __init__(self, ollama_url: str = "http://localhost:11434", model_name: str = "mistral:7b"):
+        self.ollama_url = ollama_url.rstrip('/')
+        self.model_name = model_name
+        self.logger = logging.getLogger(__name__)
+        
+        # Configure HTTP session with retries
+        self.session = requests.Session()
+        retry_strategy = Retry(
+            total=3,
+            backoff_factor=1,
+            status_forcelist=[429, 500, 502, 503, 504],
+        )
+        adapter = HTTPAdapter(max_retries=retry_strategy)
+        self.session.mount("http://", adapter)
+        self.session.mount("https://", adapter)
+        
+        # Verify Ollama connection
+        self._verify_ollama_connection()
+    
+    def _verify_ollama_connection(self) -> bool:
+        """Verify that Ollama is running and Mistral model is available."""
+        try:
+            # Check if Ollama is running
+            response = self.session.get(f"{self.ollama_url}/api/tags", timeout=10)
+            response.raise_for_status()
+            
+            models = response.json().get('models', [])
+            model_names = [model['name'] for model in models]
+            
+            if self.model_name not in model_names:
+                self.logger.warning(f"Model {self.model_name} not found. Available models: {model_names}")
+                # Attempt to pull the model
+                self._pull_model()
+            
+            self.logger.info(f"Ollama connection verified. Model {self.model_name} is available.")
+            return True
+            
+        except requests.exceptions.RequestException as e:
+            self.logger.error(f"Failed to connect to Ollama: {e}")
+            return False
+    
+    def _pull_model(self) -> bool:
+        """Pull the Mistral model if not available."""
+        try:
+            self.logger.info(f"Pulling model {self.model_name}...")
+            
+            response = self.session.post(
+                f"{self.ollama_url}/api/pull",
+                json={"name": self.model_name},
+                timeout=300  # 5 minutes timeout for model download
+            )
+            response.raise_for_status()
+            
+            self.logger.info(f"Model {self.model_name} pulled successfully")
+            return True
+            
+        except requests.exceptions.RequestException as e:
+            self.logger.error(f"Failed to pull model {self.model_name}: {e}")
+            return False
+    
+    def generate_response(self, prompt: str, max_tokens: int = 500, temperature: float = 0.7) -> str:
+        """
+        Generate response from Mistral 7B using Ollama API.
+        
+        Args:
+            prompt: Input prompt for the model
+            max_tokens: Maximum tokens to generate
+            temperature: Sampling temperature (0.0 to 1.0)
+            
+        Returns:
+            Generated response text
+        """
+        try:
+            payload = {
+                "model": self.model_name,
+                "prompt": prompt,
+                "stream": False,
+                "options": {
+                    "num_predict": max_tokens,
+                    "temperature": temperature,
+                    "top_p": 0.9,
+                    "repeat_penalty": 1.1
+                }
+            }
+            
+            start_time = time.time()
+            
+            response = self.session.post(
+                f"{self.ollama_url}/api/generate",
+                json=payload,
+                timeout=60
+            )
+            response.raise_for_status()
+            
+            result = response.json()
+            generated_text = result.get('response', '')
+            
+            generation_time = time.time() - start_time
+            self.logger.debug(f"Generated response in {generation_time:.2f} seconds")
+            
+            return generated_text.strip()
+            
+        except requests.exceptions.RequestException as e:
+            self.logger.error(f"Failed to generate response: {e}")
+            raise
+        except json.JSONDecodeError as e:
+            self.logger.error(f"Failed to parse response JSON: {e}")
+            raise
+    
+    def analyze_topic_with_context(self, 
+                                 topic_id: str, 
+                                 keywords: List[str], 
+                                 sample_logs: List[str]) -> AIInsight:
+        """
+        Analyze a topic using Mistral 7B to generate actionable insights.
+        
+        Args:
+            topic_id: Topic identifier
+            keywords: Key terms from LDA analysis
+            sample_logs: Sample log entries for this topic
+            
+        Returns:
+            AIInsight with comprehensive analysis
+        """
+        # Create analysis prompt
+        prompt = self._create_analysis_prompt(topic_id, keywords, sample_logs)
+        
+        # Generate analysis
+        analysis_text = self.generate_response(prompt, max_tokens=800, temperature=0.3)
+        
+        # Parse the response
+        insight = self._parse_analysis_response(topic_id, analysis_text)
+        
+        return insight
+    
+    def _create_analysis_prompt(self, 
+                              topic_id: str, 
+                              keywords: List[str], 
+                              sample_logs: List[str]) -> str:
+        """Create a structured prompt for database log analysis."""
+        
+        keywords_str = ", ".join(keywords[:10])  # Top 10 keywords
+        logs_str = "\n".join([f"- {log}" for log in sample_logs[:5]])  # Top 5 sample logs
+        
+        prompt = f"""You are a senior database administrator and system analyst with expertise in database performance, troubleshooting, and operations. 
+
+TOPIC {topic_id} ANALYSIS REQUEST:
+
+Statistical Keywords from LDA Analysis: {keywords_str}
+
+Sample Error/Warning Logs:
+{logs_str}
+
+Please analyze this topic and provide a comprehensive assessment in JSON format with the following structure:
+
+{{
+    "title": "Brief descriptive title for this issue category",
+    "summary": "One sentence summary of the main issue",
+    "severity": "Critical|High|Medium|Low",
+    "root_cause": "Technical explanation of the underlying cause",
+    "business_impact": "How this affects business operations and users",
+    "affected_components": ["component1", "component2", ...],
+    "immediate_actions": [
+        "Immediate step 1",
+        "Immediate step 2",
+        "Immediate step 3"
+    ],
+    "prevention_steps": [
+        "Long-term prevention measure 1",
+        "Long-term prevention measure 2",
+        "Long-term prevention measure 3"
+    ],
+    "confidence_score": 0.85
+}}
+
+Focus on actionable insights for database administrators. Be specific about technical details and practical recommendations. Base your severity assessment on potential system impact and urgency of required action."""
+
+        return prompt
+    
+    def _parse_analysis_response(self, topic_id: str, analysis_text: str) -> AIInsight:
+        """Parse the AI response into structured insight data."""
+        
+        try:
+            # Try to extract JSON from the response
+            json_start = analysis_text.find('{')
+            json_end = analysis_text.rfind('}') + 1
+            
+            if json_start >= 0 and json_end > json_start:
+                json_text = analysis_text[json_start:json_end]
+                analysis_data = json.loads(json_text)
+            else:
+                # Fallback: create basic structure if JSON parsing fails
+                analysis_data = self._create_fallback_analysis(analysis_text)
+            
+            # Validate and set defaults
+            insight = AIInsight(
+                topic_id=topic_id,
+                title=analysis_data.get('title', f'Topic {topic_id} Analysis'),
+                summary=analysis_data.get('summary', 'Database issue detected requiring attention'),
+                severity=analysis_data.get('severity', 'Medium'),
+                root_cause=analysis_data.get('root_cause', 'Analysis in progress'),
+                business_impact=analysis_data.get('business_impact', 'Potential system performance impact'),
+                immediate_actions=analysis_data.get('immediate_actions', ['Review logs', 'Monitor system']),
+                prevention_steps=analysis_data.get('prevention_steps', ['Implement monitoring', 'Regular maintenance']),
+                affected_components=analysis_data.get('affected_components', ['Database']),
+                confidence_score=float(analysis_data.get('confidence_score', 0.7)),
+                analysis_timestamp=datetime.now()
+            )
+            
+            return insight
+            
+        except (json.JSONDecodeError, ValueError) as e:
+            self.logger.warning(f"Failed to parse AI response as JSON: {e}")
+            return self._create_fallback_analysis(analysis_text, topic_id)
+    
+    def _create_fallback_analysis(self, analysis_text: str, topic_id: str = None) -> AIInsight:
+        """Create fallback analysis when JSON parsing fails."""
+        
+        return AIInsight(
+            topic_id=topic_id or 'unknown',
+            title=f'Database Issue Analysis - Topic {topic_id}',
+            summary='Database log analysis indicates potential issues requiring attention',
+            severity='Medium',
+            root_cause='Detailed analysis could not be parsed from AI response',
+            business_impact='Potential impact on database performance and reliability',
+            immediate_actions=['Review detailed logs', 'Monitor system performance', 'Contact database administrator'],
+            prevention_steps=['Implement comprehensive monitoring', 'Regular system maintenance', 'Performance optimization'],
+            affected_components=['Database System'],
+            confidence_score=0.5,
+            analysis_timestamp=datetime.now()
+        )
+    
+    def batch_analyze_topics(self, topics_data: Dict[str, Any]) -> List[AIInsight]:
+        """
+        Analyze multiple topics in batch for efficiency.
+        
+        Args:
+            topics_data: Dictionary of topic data from LDA analysis
+            
+        Returns:
+            List of AI insights for all topics
+        """
+        insights = []
+        
+        for topic_id, topic_info in topics_data.items():
+            try:
+                self.logger.info(f"Analyzing topic {topic_id} with Mistral 7B...")
+                
+                keywords = topic_info.get('keywords', [])
+                sample_docs = topic_info.get('documents', [])
+                sample_logs = [doc['text'] for doc in sample_docs[:5]]
+                
+                insight = self.analyze_topic_with_context(topic_id, keywords, sample_logs)
+                insights.append(insight)
+                
+                # Small delay to avoid overwhelming the model
+                time.sleep(1)
+                
+            except Exception as e:
+                self.logger.error(f"Failed to analyze topic {topic_id}: {e}")
+                # Create fallback insight
+                fallback_insight = self._create_fallback_analysis("", topic_id)
+                insights.append(fallback_insight)
+        
+        return insights
+
+# Example usage
+if __name__ == "__main__":
+    # Configure logging
+    logging.basicConfig(level=logging.INFO)
+    
+    # Initialize Mistral service
+    mistral_service = MistralLLMService()
+    
+    # Sample topic data from LDA analysis
+    sample_topic_data = {
+        "0": {
+            "keywords": ["connection", "timeout", "pool", "hikari", "jdbc"],
+            "documents": [
+                {"text": "Connection timeout after 30 seconds to database mysql-prod", "confidence": 0.85},
+                {"text": "HikariPool-1 - Connection is not available, request timed out", "confidence": 0.78}
+            ]
+        }
+    }
+    
+    # Analyze topics
+    insights = mistral_service.batch_analyze_topics(sample_topic_data)
+    
+    # Display results
+    for insight in insights:
+        print(f"\nTopic {insight.topic_id}: {insight.title}")
+        print(f"Severity: {insight.severity}")
+        print(f"Summary: {insight.summary}")
+        print(f"Confidence: {insight.confidence_score:.2f}")
+\end{lstlisting}
+
+\section{Integrated Model API Service}
+
+\subsection{Flask API for AI Services}
+
+The model API provides a unified interface for all AI/ML operations:
+
+\begin{lstlisting}[style=pythonstyle, caption=Model API Service Implementation, label=lst:model_api_service]
+#!/usr/bin/env python3
+"""Enhanced Model API Service combining LDA and Mistral 7B."""
+
+import os
+import json
+import logging
+import traceback
+from datetime import datetime
+from typing import Dict, List, Any, Optional
+
+import pyodbc
+from flask import Flask, request, jsonify, Response
+from flask_cors import CORS
+
+from lda_engine import LDATopicModeler, TopicModelingResult
+from mistral_service import MistralLLMService, AIInsight
+from redis_cache_manager import RedisCacheManager
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+# Initialize Flask app
+app = Flask(__name__)
+CORS(app)
+
+# Global services
+lda_modeler = None
+mistral_service = None
+cache_manager = None
+db_connection = None
+
+def initialize_services():
+    """Initialize all AI/ML services."""
+    global lda_modeler, mistral_service, cache_manager, db_connection
+    
+    try:
+        # Initialize LDA modeler
+        lda_modeler = LDATopicModeler()
+        logger.info("LDA modeler initialized")
+        
+        # Initialize Mistral service
+        ollama_url = os.getenv('MISTRAL_API_URL', 'http://localhost:11434')
+        model_name = os.getenv('OLLAMA_MODEL', 'mistral:7b')
+        mistral_service = MistralLLMService(ollama_url, model_name)
+        logger.info("Mistral service initialized")
+        
+        # Initialize cache manager
+        redis_host = os.getenv('REDIS_HOST', 'localhost')
+        redis_port = int(os.getenv('REDIS_PORT', '6379'))
+        cache_manager = RedisCacheManager(redis_host, redis_port)
+        logger.info("Cache manager initialized")
+        
+        # Initialize database connection
+        db_connection = create_db_connection()
+        logger.info("Database connection established")
+        
+    except Exception as e:
+        logger.error(f"Failed to initialize services: {e}")
+        raise
+
+def create_db_connection():
+    """Create database connection for log retrieval."""
+    db_server = os.getenv('DB_SERVER', 'localhost')
+    db_name = os.getenv('DB_NAME', 'log_analysis_dw')
+    db_user = os.getenv('DB_USER', 'sa')
+    db_password = os.getenv('DB_PASSWORD', 'password')
+    
+    connection_string = (
+        f'DRIVER={{ODBC Driver 17 for SQL Server}};'
+        f'SERVER={db_server};'
+        f'DATABASE={db_name};'
+        f'UID={db_user};'
+        f'PWD={db_password};'
+        f'TrustServerCertificate=yes;'
+    )
+    
+    return pyodbc.connect(connection_string)
+
+@app.route('/health', methods=['GET'])
+def health_check():
+    """Health check endpoint."""
+    return jsonify({
+        'status': 'healthy',
+        'timestamp': datetime.now().isoformat(),
+        'services': {
+            'lda_modeler': lda_modeler is not None,
+            'mistral_service': mistral_service is not None,
+            'cache_manager': cache_manager is not None,
+            'database': db_connection is not None
+        }
+    })
+
+@app.route('/api/analyze', methods=['POST'])
+def analyze_logs():
+    """
+    Main endpoint for comprehensive log analysis.
+    Combines LDA topic modeling with Mistral 7B insights.
+    """
+    try:
+        data = request.get_json()
+        
+        # Validate request
+        if not data or 'logs' not in data:
+            return jsonify({'error': 'Missing logs data'}), 400
+        
+        logs = data['logs']
+        if not isinstance(logs, list) or len(logs) == 0:
+            return jsonify({'error': 'Logs must be a non-empty list'}), 400
+        
+        # Optional parameters
+        min_topics = data.get('min_topics', 2)
+        max_topics = data.get('max_topics', 8)
+        use_cache = data.get('use_cache', True)
+        
+        # Generate cache key
+        cache_key = cache_manager.generate_cache_key(logs, min_topics, max_topics) if use_cache else None
+        
+        # Check cache first
+        if cache_key and use_cache:
+            cached_result = cache_manager.get_analysis_result(cache_key)
+            if cached_result:
+                logger.info("Returning cached analysis result")
+                return jsonify(cached_result)
+        
+        # Perform LDA analysis
+        logger.info(f"Starting LDA analysis on {len(logs)} log entries")
+        lda_result = lda_modeler.perform_lda_analysis(
+            logs, 
+            min_topics=min_topics, 
+            max_topics=max_topics
+        )
+        
+        # Enhance with Mistral 7B insights
+        logger.info("Enhancing with Mistral 7B insights")
+        ai_insights = mistral_service.batch_analyze_topics(lda_result.topics)
+        
+        # Combine results
+        analysis_result = {
+            'analysis_id': f"analysis_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
+            'timestamp': datetime.now().isoformat(),
+            'lda_analysis': {
+                'num_topics': lda_result.num_topics,
+                'coherence_score': lda_result.coherence_score,
+                'topics': lda_result.topics,
+                'model_metadata': lda_result.model_metadata,
+                'processing_stats': lda_result.processing_stats
+            },
+            'ai_insights': [
+                {
+                    'topic_id': insight.topic_id,
+                    'title': insight.title,
+                    'summary': insight.summary,
+                    'severity': insight.severity,
+                    'root_cause': insight.root_cause,
+                    'business_impact': insight.business_impact,
+                    'immediate_actions': insight.immediate_actions,
+                    'prevention_steps': insight.prevention_steps,
+                    'affected_components': insight.affected_components,
+                    'confidence_score': insight.confidence_score,
+                    'analysis_timestamp': insight.analysis_timestamp.isoformat()
+                }
+                for insight in ai_insights
+            ],
+            'summary': {
+                'total_topics': lda_result.num_topics,
+                'high_severity_issues': len([i for i in ai_insights if i.severity in ['Critical', 'High']]),
+                'avg_confidence': sum(i.confidence_score for i in ai_insights) / len(ai_insights) if ai_insights else 0,
+                'processing_time': lda_result.processing_stats['processing_time_seconds']
+            }
+        }
+        
+        # Cache result
+        if cache_key and use_cache:
+            cache_manager.store_analysis_result(cache_key, analysis_result, ttl=3600)  # 1 hour TTL
+        
+        logger.info(f"Analysis completed successfully with {len(ai_insights)} insights")
+        return jsonify(analysis_result)
+        
+    except Exception as e:
+        logger.error(f"Analysis failed: {e}")
+        logger.error(traceback.format_exc())
+        return jsonify({
+            'error': 'Analysis failed',
+            'message': str(e),
+            'timestamp': datetime.now().isoformat()
+        }), 500
+
+@app.route('/api/chat', methods=['POST'])
+def chat_with_mistral():
+    """
+    Chat endpoint for direct interaction with Mistral 7B.
+    """
+    try:
+        data = request.get_json()
+        
+        if not data or 'message' not in data:
+            return jsonify({'error': 'Missing message'}), 400
+        
+        message = data['message']
+        max_tokens = data.get('max_tokens', 500)
+        temperature = data.get('temperature', 0.7)
+        
+        # Generate response
+        response = mistral_service.generate_response(
+            message, 
+            max_tokens=max_tokens, 
+            temperature=temperature
+        )
+        
+        return jsonify({
+            'response': response,
+            'timestamp': datetime.now().isoformat(),
+            'model': mistral_service.model_name
+        })
+        
+    except Exception as e:
+        logger.error(f"Chat failed: {e}")
+        return jsonify({
+            'error': 'Chat failed',
+            'message': str(e)
+        }), 500
+
+@app.route('/api/logs', methods=['GET'])
+def get_logs():
+    """
+    Retrieve logs from database for analysis.
+    """
+    try:
+        # Parse query parameters
+        start_date = request.args.get('start_date')
+        end_date = request.args.get('end_date')
+        severity = request.args.get('severity')
+        source = request.args.get('source')
+        limit = int(request.args.get('limit', '1000'))
+        
+        # Build SQL query
+        query = """
+        SELECT TOP (?) log_message, severity, source_application, log_timestamp
+        FROM log_entries 
+        WHERE 1=1
+        """
+        params = [limit]
+        
+        if start_date:
+            query += " AND log_timestamp >= ?"
+            params.append(start_date)
+        
+        if end_date:
+            query += " AND log_timestamp <= ?"
+            params.append(end_date)
+        
+        if severity:
+            query += " AND severity = ?"
+            params.append(severity)
+        
+        if source:
+            query += " AND source_application = ?"
+            params.append(source)
+        
+        query += " ORDER BY log_timestamp DESC"
+        
+        # Execute query
+        cursor = db_connection.cursor()
+        cursor.execute(query, params)
+        
+        logs = []
+        for row in cursor.fetchall():
+            logs.append({
+                'message': row[0],
+                'severity': row[1],
+                'source': row[2],
+                'timestamp': row[3].isoformat() if row[3] else None
+            })
+        
+        return jsonify({
+            'logs': logs,
+            'count': len(logs),
+            'query_params': {
+                'start_date': start_date,
+                'end_date': end_date,
+                'severity': severity,
+                'source': source,
+                'limit': limit
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"Failed to retrieve logs: {e}")
+        return jsonify({
+            'error': 'Failed to retrieve logs',
+            'message': str(e)
+        }), 500
+
+@app.route('/api/stats', methods=['GET'])
+def get_statistics():
+    """Get system statistics."""
+    try:
+        cursor = db_connection.cursor()
+        
+        # Get log counts by severity
+        cursor.execute("""
+            SELECT severity, COUNT(*) as count
+            FROM log_entries 
+            WHERE log_timestamp >= DATEADD(day, -7, GETDATE())
+            GROUP BY severity
+        """)
+        
+        severity_stats = {row[0]: row[1] for row in cursor.fetchall()}
+        
+        # Get recent analysis count
+        analysis_count = cache_manager.get_analysis_count() if cache_manager else 0
+        
+        return jsonify({
+            'log_statistics': {
+                'last_7_days': severity_stats,
+                'total_recent_logs': sum(severity_stats.values())
+            },
+            'analysis_statistics': {
+                'recent_analyses': analysis_count
+            },
+            'system_status': {
+                'lda_available': lda_modeler is not None,
+                'mistral_available': mistral_service is not None,
+                'cache_available': cache_manager is not None
+            }
+        })
+        
+    except Exception as e:
+        logger.error(f"Failed to get statistics: {e}")
+        return jsonify({
+            'error': 'Failed to get statistics',
+            'message': str(e)
+        }), 500
+
+if __name__ == '__main__':
+    # Initialize services on startup
+    initialize_services()
+    
+    # Run Flask app
+    port = int(os.getenv('PORT', '5001'))
+    debug = os.getenv('FLASK_DEBUG', 'False').lower() == 'true'
+    
+    logger.info(f"Starting Model API service on port {port}")
+    app.run(host='0.0.0.0', port=port, debug=debug)
+\end{lstlisting}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{AI Analytics Dashboard}\\
+        \textcolor{darkgray}{LDA topic modeling results with Mistral 7B insights}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{AI Analytics Dashboard showing Topic Modeling and Insights}
+    \label{fig:ai_analytics_dashboard}
+\end{figure}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{Mistral 7B Chat Interface}\\
+        \textcolor{darkgray}{Interactive chat with AI for database troubleshooting}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Mistral 7B Interactive Chat Interface}
+    \label{fig:mistral_chat_interface}
+\end{figure}
+
+The AI/ML components provide sophisticated intelligence capabilities that transform raw database logs into actionable insights, combining the statistical rigor of LDA topic modeling with the contextual understanding of large language models to deliver comprehensive database analytics.
+
+% End of Chapter 5
 \clearpage
 
 % End of LaTeX document for now - this is the foundation, more chapters will be added
