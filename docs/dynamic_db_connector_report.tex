@@ -1,0 +1,1735 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+% Essential packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{float}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{multicol}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{enumerate}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{appendix}
+\usepackage{acronym}
+\usepackage{glossaries}
+\usepackage{url}
+\usepackage{setspace}
+\usepackage{indentfirst}
+
+% Page geometry
+\geometry{
+    top=2.5cm,
+    bottom=2.5cm,
+    left=2.5cm,
+    right=2.5cm,
+    headheight=14.5pt
+}
+
+% Colors definition
+\definecolor{primaryblue}{RGB}{33, 150, 243}
+\definecolor{secondarygreen}{RGB}{76, 175, 80}
+\definecolor{accentorange}{RGB}{255, 152, 0}
+\definecolor{darkgray}{RGB}{97, 97, 97}
+\definecolor{lightgray}{RGB}{245, 245, 245}
+\definecolor{codegray}{RGB}{247, 247, 247}
+
+% Hyperref configuration
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    filecolor=primaryblue,
+    urlcolor=primaryblue,
+    citecolor=primaryblue,
+    pdftitle={Dynamic Database Connector - Technical Report},
+    pdfauthor={Louay Ouled Ali},
+    pdfsubject={Software Engineering Project Report},
+    pdfkeywords={Database, Spring Boot, Angular, AI, Machine Learning}
+}
+
+% Code listing configuration
+\lstdefinestyle{javastyle}{
+    language=Java,
+    backgroundcolor=\color{codegray},
+    commentstyle=\color{darkgray},
+    keywordstyle=\color{primaryblue}\bfseries,
+    numberstyle=\tiny\color{darkgray},
+    stringstyle=\color{secondarygreen},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    frameround=tttt,
+    rulecolor=\color{lightgray}
+}
+
+\lstdefinestyle{typescriptstyle}{
+    language=JavaScript,
+    backgroundcolor=\color{codegray},
+    commentstyle=\color{darkgray},
+    keywordstyle=\color{primaryblue}\bfseries,
+    numberstyle=\tiny\color{darkgray},
+    stringstyle=\color{secondarygreen},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single,
+    frameround=tttt,
+    rulecolor=\color{lightgray}
+}
+
+\lstdefinestyle{pythonstyle}{
+    language=Python,
+    backgroundcolor=\color{codegray},
+    commentstyle=\color{darkgray},
+    keywordstyle=\color{primaryblue}\bfseries,
+    numberstyle=\tiny\color{darkgray},
+    stringstyle=\color{secondarygreen},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4,
+    frame=single,
+    frameround=tttt,
+    rulecolor=\color{lightgray}
+}
+
+% Title formatting
+\titleformat{\chapter}[display]
+{\normalfont\huge\bfseries\color{primaryblue}}
+{\chaptertitlename\ \thechapter}{20pt}{\Huge}
+
+\titleformat{\section}
+{\normalfont\Large\bfseries\color{primaryblue}}
+{\thesection}{1em}{}
+
+\titleformat{\subsection}
+{\normalfont\large\bfseries\color{darkgray}}
+{\thesubsection}{1em}{}
+
+% Header and footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\leftmark}
+\fancyhead[R]{\rightmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Line spacing
+\onehalfspacing
+
+% TikZ libraries
+\usetikzlibrary{shapes.geometric, arrows, positioning, shadows, shapes.multipart}
+
+% Define TikZ styles for diagrams
+\tikzstyle{startstop} = [rectangle, rounded corners, minimum width=3cm, minimum height=1cm, text centered, draw=black, fill=primaryblue!30]
+\tikzstyle{process} = [rectangle, minimum width=3cm, minimum height=1cm, text centered, draw=black, fill=secondarygreen!30]
+\tikzstyle{decision} = [diamond, minimum width=3cm, minimum height=1cm, text centered, draw=black, fill=accentorange!30]
+\tikzstyle{arrow} = [thick,->,>=stealth]
+
+% Document metadata
+\title{Dynamic Database Connector\\A Comprehensive Technical Report}
+\author{Louay Ouled Ali}
+\date{\today}
+
+% Begin document
+\begin{document}
+
+% Title page
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\Huge\bfseries\color{primaryblue} Dynamic Database Connector\par}
+    \vspace{0.5cm}
+    {\Large\color{darkgray} A Comprehensive Technical Report\par}
+    \vspace{2cm}
+    
+    {\Large\textbf{Author:} Louay Ouled Ali\par}
+    \vspace{1cm}
+    
+    {\large\color{darkgray} A Modern Microservices Architecture\\
+    for Database Management and AI-Powered Analytics\par}
+    \vspace{2cm}
+    
+    % Project logo/icon placeholder
+    \begin{tikzpicture}
+        \node[draw=primaryblue, fill=primaryblue!10, rounded corners=10pt, minimum width=8cm, minimum height=4cm] {
+            \begin{minipage}{7cm}
+                \centering
+                \textcolor{primaryblue}{\huge\textbf{DB}}\\
+                \vspace{0.5cm}
+                \textcolor{darkgray}{\large Spring Boot • Angular • AI/ML}\\
+                \textcolor{darkgray}{\large Docker • Microservices • Cloud}
+            \end{minipage}
+        };
+    \end{tikzpicture}
+    
+    \vfill
+    
+    {\large\textbf{Technology Stack:}\par}
+    \vspace{0.5cm}
+    \begin{itemize}[leftmargin=4cm]
+        \item[\textcolor{primaryblue}{\textbullet}] Spring Boot 3.5.3 Backend
+        \item[\textcolor{secondarygreen}{\textbullet}] Angular 20 Frontend  
+        \item[\textcolor{accentorange}{\textbullet}] Python AI/ML (LDA + Mistral 7B)
+        \item[\textcolor{darkgray}{\textbullet}] Multi-Database Support
+        \item[\textcolor{primaryblue}{\textbullet}] Docker Containerization
+    \end{itemize}
+    
+    \vfill
+    
+    {\large \today\par}
+\end{titlepage}
+
+% Abstract
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+The Dynamic Database Connector represents a cutting-edge solution for modern database management challenges, combining enterprise-grade technologies with artificial intelligence capabilities. This comprehensive project implements a microservices architecture using Spring Boot 3.5.3 for the backend, Angular 20 for the frontend, and sophisticated AI/ML components powered by Latent Dirichlet Allocation (LDA) topic modeling and Mistral 7B large language model integration.
+
+The system addresses critical requirements in contemporary database operations: seamless multi-database connectivity, intelligent log analysis, real-time monitoring, and automated insights generation. Supporting major database platforms including MySQL, PostgreSQL, SQL Server, and Oracle, the connector provides a unified interface for database administrators and developers to manage complex heterogeneous environments.
+
+Key innovations include AI-powered error pattern detection using statistical topic modeling, contextual insights generation through local LLM deployment, and real-time analytics processing via message queuing architectures. The solution implements modern security practices with JWT-based authentication, role-based access control, and comprehensive audit logging.
+
+The project demonstrates enterprise-ready scalability through Docker containerization, supports cloud deployment patterns, and maintains high availability through health monitoring and automated failover mechanisms. Performance optimizations include Redis caching, connection pooling, and efficient data processing pipelines capable of handling thousands of concurrent operations.
+
+This report provides comprehensive technical documentation covering system architecture, implementation details, testing methodologies, deployment strategies, and performance analysis. The project serves as a reference implementation for modern database management solutions and showcases the integration of traditional enterprise technologies with contemporary AI/ML capabilities.
+
+\textbf{Keywords:} Database Management, Microservices, Spring Boot, Angular, Artificial Intelligence, Machine Learning, Topic Modeling, Containerization, Enterprise Architecture
+
+% Table of Contents
+\tableofcontents
+\clearpage
+
+% List of Figures
+\listoffigures
+\clearpage
+
+% List of Tables
+\listoftables
+\clearpage
+
+% List of Listings
+\lstlistoflistings
+\clearpage
+
+% Acronyms
+\chapter*{List of Acronyms}
+\addcontentsline{toc}{chapter}{List of Acronyms}
+
+\begin{acronym}[LONGEST]
+    \acro{AI}{Artificial Intelligence}
+    \acro{API}{Application Programming Interface}
+    \acro{CSS}{Cascading Style Sheets}
+    \acro{CRUD}{Create, Read, Update, Delete}
+    \acro{DAO}{Data Access Object}
+    \acro{DI}{Dependency Injection}
+    \acro{DTO}{Data Transfer Object}
+    \acro{HTML}{HyperText Markup Language}
+    \acro{HTTP}{HyperText Transfer Protocol}
+    \acro{HTTPS}{HyperText Transfer Protocol Secure}
+    \acro{IDE}{Integrated Development Environment}
+    \acro{IoC}{Inversion of Control}
+    \acro{JDBC}{Java Database Connectivity}
+    \acro{JSON}{JavaScript Object Notation}
+    \acro{JWT}{JSON Web Token}
+    \acro{LDA}{Latent Dirichlet Allocation}
+    \acro{LLM}{Large Language Model}
+    \acro{ML}{Machine Learning}
+    \acro{MVC}{Model-View-Controller}
+    \acro{NLP}{Natural Language Processing}
+    \acro{ORM}{Object-Relational Mapping}
+    \acro{REST}{Representational State Transfer}
+    \acro{SPA}{Single Page Application}
+    \acro{SQL}{Structured Query Language}
+    \acro{SSL}{Secure Sockets Layer}
+    \acro{TLS}{Transport Layer Security}
+    \acro{UI}{User Interface}
+    \acro{UML}{Unified Modeling Language}
+    \acro{UX}{User Experience}
+    \acro{XML}{eXtensible Markup Language}
+\end{acronym}
+
+\clearpage
+
+% Chapter 1: Introduction
+\chapter{Introduction and Project Overview}
+
+\section{Project Background and Motivation}
+
+In today's data-driven enterprise landscape, organizations face unprecedented challenges in managing heterogeneous database environments. The proliferation of different database technologies, from traditional relational systems to modern NoSQL solutions, has created complex operational overhead that traditional database management tools struggle to address effectively.
+
+The Dynamic Database Connector project emerges as a response to these challenges, providing a unified platform that combines modern software engineering practices with artificial intelligence capabilities. This solution addresses critical pain points in database operations:
+
+\begin{itemize}
+    \item \textbf{Fragmented Database Management:} Organizations typically use multiple database technologies (MySQL, PostgreSQL, SQL Server, Oracle), each requiring specialized tools and expertise.
+    \item \textbf{Manual Error Analysis:} Database administrators spend significant time manually analyzing error logs and performance issues across different systems.
+    \item \textbf{Reactive Operations:} Traditional approaches rely on reactive monitoring rather than predictive insights that could prevent issues.
+    \item \textbf{Scalability Limitations:} Legacy database management tools often struggle with cloud-native environments and containerized deployments.
+\end{itemize}
+
+\subsection{Industry Context}
+
+The database management industry has experienced significant transformation with the adoption of cloud computing, microservices architectures, and artificial intelligence. Modern organizations require solutions that can:
+
+\begin{enumerate}
+    \item Scale elastically with cloud infrastructure
+    \item Provide intelligent insights through AI/ML integration
+    \item Support DevOps practices with automated deployment and monitoring
+    \item Ensure security compliance across multiple database platforms
+    \item Deliver real-time analytics and performance optimization
+\end{enumerate}
+
+\subsection{Problem Statement}
+
+Traditional database management solutions exhibit several limitations that the Dynamic Database Connector addresses:
+
+\textbf{Technical Challenges:}
+\begin{itemize}
+    \item Lack of unified interfaces for multi-vendor database environments
+    \item Limited AI-powered analysis capabilities for log data
+    \item Insufficient real-time monitoring and alerting mechanisms
+    \item Poor integration with modern development workflows
+    \item Scalability bottlenecks in enterprise environments
+\end{itemize}
+
+\textbf{Operational Challenges:}
+\begin{itemize}
+    \item High administrative overhead for managing multiple database types
+    \item Time-intensive manual error analysis and troubleshooting
+    \item Reactive rather than proactive database maintenance approaches
+    \item Limited visibility into cross-database performance metrics
+    \item Difficulty in maintaining security and compliance standards
+\end{itemize}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{Traditional Database Management Challenges}\\
+        \textcolor{darkgray}{Screenshot showing multiple database tools}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Traditional Database Management Environment Challenges}
+    \label{fig:traditional_challenges}
+\end{figure}
+
+% Chapter 2: System Architecture
+\chapter{System Architecture and Design}
+
+\section{Architectural Overview}
+
+The Dynamic Database Connector follows a modern microservices architecture designed for scalability, maintainability, and cloud-native deployment. The system employs event-driven communication patterns, containerized services, and AI-powered analytics to deliver a comprehensive database management solution.
+
+\subsection{High-Level Architecture}
+
+The architecture consists of multiple interconnected layers, each serving specific functional requirements:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[node distance=1.5cm, scale=0.8, every node/.style={scale=0.8}]
+        % Frontend Layer
+        \node (frontend) [startstop, minimum width=10cm] {Frontend Layer - Angular 20};
+        
+        % API Gateway Layer
+        \node (gateway) [process, below of=frontend, minimum width=10cm] {API Gateway - Spring Boot Backend};
+        
+        % Service Layer
+        \node (service1) [process, below left of=gateway, xshift=-3cm] {Database Service};
+        \node (service2) [process, below of=gateway] {Analytics Service};
+        \node (service3) [process, below right of=gateway, xshift=3cm] {User Service};
+        
+        % Message Layer
+        \node (rabbitmq) [decision, below of=service2, yshift=-1cm] {RabbitMQ Message Broker};
+        
+        % AI Layer
+        \node (ai1) [process, below left of=rabbitmq, xshift=-2cm] {LDA Engine};
+        \node (ai2) [process, below right of=rabbitmq, xshift=2cm] {Mistral 7B};
+        
+        % Data Layer
+        \node (cache) [process, below left of=service1, xshift=-1cm] {Redis Cache};
+        \node (db1) [process, below of=ai1] {SQL Server};
+        \node (db2) [process, below of=rabbitmq] {MySQL};
+        \node (db3) [process, below of=ai2] {PostgreSQL};
+        
+        % Arrows
+        \draw [arrow] (frontend) -- (gateway);
+        \draw [arrow] (gateway) -- (service1);
+        \draw [arrow] (gateway) -- (service2);
+        \draw [arrow] (gateway) -- (service3);
+        \draw [arrow] (service2) -- (rabbitmq);
+        \draw [arrow] (rabbitmq) -- (ai1);
+        \draw [arrow] (rabbitmq) -- (ai2);
+        \draw [arrow] (service1) -- (cache);
+        \draw [arrow] (ai1) -- (db1);
+        \draw [arrow] (service2) -- (db2);
+        \draw [arrow] (ai2) -- (db3);
+    \end{tikzpicture}
+    \caption{Dynamic Database Connector - System Architecture Overview}
+    \label{fig:system_architecture}
+\end{figure}
+
+\subsection{Architecture Principles}
+
+The design follows established architectural principles to ensure system quality:
+
+\textbf{Separation of Concerns}
+\begin{itemize}
+    \item \textbf{Frontend Layer:} User interface and user experience concerns
+    \item \textbf{API Layer:} Request routing, authentication, and protocol handling
+    \item \textbf{Business Logic Layer:} Core business rules and processing
+    \item \textbf{Data Access Layer:} Database connectivity and data persistence
+    \item \textbf{Infrastructure Layer:} Cross-cutting concerns like logging and monitoring
+\end{itemize}
+
+\textbf{Scalability and Performance}
+\begin{itemize}
+    \item \textbf{Horizontal Scaling:} Services can be scaled independently based on load
+    \item \textbf{Caching Strategy:} Multi-level caching using Redis for improved response times
+    \item \textbf{Asynchronous Processing:} Non-blocking operations for time-intensive tasks
+    \item \textbf{Connection Pooling:} Efficient database connection management
+\end{itemize}
+
+\textbf{Reliability and Resilience}
+\begin{itemize}
+    \item \textbf{Circuit Breaker Pattern:} Prevents cascade failures across services
+    \item \textbf{Retry Mechanisms:} Automatic retry logic for transient failures
+    \item \textbf{Health Checks:} Continuous monitoring of service health
+    \item \textbf{Graceful Degradation:} System continues operating with reduced functionality
+\end{itemize}
+
+\section{Component Architecture}
+
+\subsection{Frontend Architecture}
+
+The Angular 20 frontend implements a component-based architecture following Material Design principles:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[node distance=2cm]
+        \node (app) [startstop] {App Component};
+        \node (layout) [process, below left of=app] {Layout Module};
+        \node (dashboard) [process, below of=app] {Dashboard Module};
+        \node (database) [process, below right of=app] {Database Module};
+        
+        \node (header) [process, below of=layout, xshift=-2cm] {Header Component};
+        \node (sidebar) [process, below of=layout, xshift=2cm] {Sidebar Component};
+        
+        \node (metrics) [process, below of=dashboard, xshift=-1cm] {Metrics Component};
+        \node (charts) [process, below of=dashboard, xshift=1cm] {Charts Component};
+        
+        \node (connect) [process, below of=database, xshift=-1cm] {Connection Component};
+        \node (query) [process, below of=database, xshift=1cm] {Query Component};
+        
+        \draw [arrow] (app) -- (layout);
+        \draw [arrow] (app) -- (dashboard);
+        \draw [arrow] (app) -- (database);
+        \draw [arrow] (layout) -- (header);
+        \draw [arrow] (layout) -- (sidebar);
+        \draw [arrow] (dashboard) -- (metrics);
+        \draw [arrow] (dashboard) -- (charts);
+        \draw [arrow] (database) -- (connect);
+        \draw [arrow] (database) -- (query);
+    \end{tikzpicture}
+    \caption{Frontend Component Architecture}
+    \label{fig:frontend_architecture}
+\end{figure}
+
+\textbf{Core Frontend Components:}
+
+\begin{itemize}
+    \item \textbf{App Shell:} Main application container with routing and navigation
+    \item \textbf{Feature Modules:} Lazy-loaded modules for different functional areas
+    \item \textbf{Shared Components:} Reusable UI components across modules
+    \item \textbf{Services:} Data services for API communication and state management
+    \item \textbf{Guards:} Route protection and authentication verification
+    \item \textbf{Interceptors:} HTTP request/response handling and error management
+\end{itemize}
+
+\subsection{Backend Architecture}
+
+The Spring Boot backend follows a layered architecture with clear separation of responsibilities:
+
+\begin{lstlisting}[style=javastyle, caption=Spring Boot Application Main Class, label=lst:main_app]
+@SpringBootApplication
+@EnableScheduling
+@EnableCaching
+public class DynamicDbConnectorApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(DynamicDbConnectorApplication.class, args);
+    }
+}
+\end{lstlisting}
+
+\textbf{Backend Layer Structure:}
+
+\begin{enumerate}
+    \item \textbf{Controller Layer:} REST API endpoints and request handling
+    \item \textbf{Service Layer:} Business logic implementation and transaction management
+    \item \textbf{Repository Layer:} Data access objects and database operations
+    \item \textbf{Configuration Layer:} Application configuration and bean definitions
+    \item \textbf{Security Layer:} Authentication, authorization, and security filters
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[node distance=1.5cm]
+        % Controllers
+        \node (ctrl1) [process] {Database Controller};
+        \node (ctrl2) [process, right of=ctrl1, xshift=3cm] {Analytics Controller};
+        \node (ctrl3) [process, right of=ctrl2, xshift=3cm] {User Controller};
+        
+        % Services
+        \node (svc1) [process, below of=ctrl1] {Database Service};
+        \node (svc2) [process, below of=ctrl2] {Analytics Service};
+        \node (svc3) [process, below of=ctrl3] {User Service};
+        
+        % Repositories
+        \node (repo1) [process, below of=svc1] {Connection Repository};
+        \node (repo2) [process, below of=svc2] {Log Repository};
+        \node (repo3) [process, below of=svc3] {User Repository};
+        
+        % Data Sources
+        \node (ds1) [decision, below of=repo1] {Multiple DBs};
+        \node (ds2) [decision, below of=repo2] {Log Database};
+        \node (ds3) [decision, below of=repo3] {User Database};
+        
+        % Arrows
+        \draw [arrow] (ctrl1) -- (svc1);
+        \draw [arrow] (ctrl2) -- (svc2);
+        \draw [arrow] (ctrl3) -- (svc3);
+        \draw [arrow] (svc1) -- (repo1);
+        \draw [arrow] (svc2) -- (repo2);
+        \draw [arrow] (svc3) -- (repo3);
+        \draw [arrow] (repo1) -- (ds1);
+        \draw [arrow] (repo2) -- (ds2);
+        \draw [arrow] (repo3) -- (ds3);
+    \end{tikzpicture}
+    \caption{Backend Layered Architecture}
+    \label{fig:backend_layers}
+\end{figure}
+
+\subsection{Database Architecture}
+
+The system implements a multi-database architecture supporting various database technologies:
+
+\textbf{Database Support Matrix:}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|l|l|l|}
+        \hline
+        \textbf{Database} & \textbf{Driver} & \textbf{Version Support} & \textbf{Features} \\
+        \hline
+        MySQL & mysql-connector-j & 8.0+ & Full CRUD, Monitoring \\
+        \hline
+        PostgreSQL & postgresql & 13+ & Full CRUD, JSON Support \\
+        \hline
+        SQL Server & mssql-jdbc & 2019+ & Full CRUD, Advanced Analytics \\
+        \hline
+        Oracle & ojdbc11 & 21c+ & Enterprise Features \\
+        \hline
+        H2 & h2 & 2.0+ & Development/Testing \\
+        \hline
+    \end{tabular}
+    \caption{Supported Database Technologies}
+    \label{tab:database_support}
+\end{table}
+
+\textbf{Connection Management:}
+
+\begin{lstlisting}[style=javastyle, caption=Database Connection Configuration, label=lst:db_config]
+@Configuration
+@EnableConfigurationProperties(DatabaseProperties.class)
+public class DatabaseConfig {
+    
+    @Bean
+    @Primary
+    @ConfigurationProperties("spring.datasource.primary")
+    public DataSource primaryDataSource() {
+        return DataSourceBuilder.create()
+                .type(HikariDataSource.class)
+                .build();
+    }
+    
+    @Bean
+    @ConfigurationProperties("spring.datasource.secondary")
+    public DataSource secondaryDataSource() {
+        return DataSourceBuilder.create()
+                .type(HikariDataSource.class)
+                .build();
+    }
+    
+    @Bean
+    public JdbcTemplate primaryJdbcTemplate(@Qualifier("primaryDataSource") DataSource dataSource) {
+        return new JdbcTemplate(dataSource);
+    }
+}
+\end{lstlisting}
+
+\section{Microservices Design Patterns}
+
+\subsection{API Gateway Pattern}
+
+The Spring Boot backend serves as an API Gateway, providing:
+
+\begin{itemize}
+    \item \textbf{Request Routing:} Intelligent routing to appropriate backend services
+    \item \textbf{Authentication:} Centralized JWT token validation
+    \item \textbf{Rate Limiting:} Protection against excessive API calls
+    \item \textbf{Request/Response Transformation:} Data format conversion and validation
+    \item \textbf{Monitoring:} Centralized logging and metrics collection
+\end{itemize}
+
+\subsection{Event-Driven Architecture}
+
+The system implements event-driven patterns using RabbitMQ:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[node distance=2cm]
+        \node (producer) [startstop] {Event Producer};
+        \node (exchange) [decision, right of=producer, xshift=2cm] {Exchange};
+        \node (queue1) [process, below right of=exchange, xshift=1cm, yshift=-1cm] {Log Queue};
+        \node (queue2) [process, below right of=exchange, xshift=1cm, yshift=1cm] {Analysis Queue};
+        \node (consumer1) [startstop, right of=queue1, xshift=2cm] {Log Consumer};
+        \node (consumer2) [startstop, right of=queue2, xshift=2cm] {AI Consumer};
+        
+        \draw [arrow] (producer) -- (exchange);
+        \draw [arrow] (exchange) -- (queue1);
+        \draw [arrow] (exchange) -- (queue2);
+        \draw [arrow] (queue1) -- (consumer1);
+        \draw [arrow] (queue2) -- (consumer2);
+    \end{tikzpicture}
+    \caption{Event-Driven Message Flow}
+    \label{fig:event_driven}
+\end{figure}
+
+\textbf{Message Types:}
+
+\begin{itemize}
+    \item \textbf{Database Events:} Connection status changes, query executions
+    \item \textbf{Log Events:} Error logs, performance metrics, system alerts
+    \item \textbf{Analysis Events:} AI/ML processing requests and results
+    \item \textbf{User Events:} Authentication, authorization, and audit events
+\end{itemize}
+
+\subsection{CQRS Pattern Implementation}
+
+Command Query Responsibility Segregation separates read and write operations:
+
+\textbf{Command Side (Write Operations):}
+\begin{itemize}
+    \item Database connection management
+    \item User management and authentication
+    \item Configuration changes
+    \item Data modifications
+\end{itemize}
+
+\textbf{Query Side (Read Operations):}
+\begin{itemize}
+    \item Dashboard analytics and reporting
+    \item Real-time monitoring data
+    \item Historical trend analysis
+    \item Search and filtering operations
+\end{itemize}
+
+\section{Security Architecture}
+
+\subsection{Authentication and Authorization}
+
+The system implements a comprehensive security model:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[node distance=2cm]
+        \node (client) [startstop] {Client Application};
+        \node (auth) [process, right of=client, xshift=2cm] {Auth Service};
+        \node (jwt) [decision, right of=auth, xshift=2cm] {JWT Validation};
+        \node (resource) [process, right of=jwt, xshift=2cm] {Protected Resource};
+        
+        \node (db) [process, below of=auth] {User Database};
+        
+        \draw [arrow] (client) -- node[above] {Login Request} (auth);
+        \draw [arrow] (auth) -- node[above] {JWT Token} (jwt);
+        \draw [arrow] (jwt) -- node[above] {Authorized Request} (resource);
+        \draw [arrow] (auth) -- (db);
+        \draw [arrow] (client) to[bend left=45] node[above] {API Request + JWT} (jwt);
+    \end{tikzpicture}
+    \caption{Authentication and Authorization Flow}
+    \label{fig:auth_flow}
+\end{figure}
+
+\textbf{Security Components:}
+
+\begin{lstlisting}[style=javastyle, caption=JWT Security Configuration, label=lst:security_config]
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity(prePostEnabled = true)
+public class SecurityConfig {
+    
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        return http
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(session -> session.sessionCreationPolicy(STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/public/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/databases/**").hasRole("USER")
+                .requestMatchers(HttpMethod.POST, "/api/databases/**").hasRole("ADMIN")
+                .anyRequest().authenticated()
+            )
+            .addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class)
+            .exceptionHandling(ex -> ex.authenticationEntryPoint(authEntryPoint))
+            .build();
+    }
+}
+\end{lstlisting}
+
+\subsection{Data Protection}
+
+\textbf{Encryption Strategies:}
+
+\begin{itemize}
+    \item \textbf{Data in Transit:} TLS 1.3 encryption for all API communications
+    \item \textbf{Data at Rest:} Database-level encryption for sensitive information
+    \item \textbf{Credential Storage:} Encrypted credential management using Spring Security
+    \item \textbf{JWT Tokens:} Signed and encrypted tokens with configurable expiration
+\end{itemize}
+
+\section{Performance Architecture}
+
+\subsection{Caching Strategy}
+
+Multi-level caching improves system performance:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[node distance=1.5cm]
+        \node (browser) [startstop] {Browser Cache};
+        \node (cdn) [process, below of=browser] {CDN Cache};
+        \node (nginx) [process, below of=cdn] {Nginx Cache};
+        \node (app) [process, below of=nginx] {Application Cache};
+        \node (redis) [decision, below of=app] {Redis Cache};
+        \node (db) [process, below of=redis] {Database};
+        
+        \draw [arrow] (browser) -- (cdn);
+        \draw [arrow] (cdn) -- (nginx);
+        \draw [arrow] (nginx) -- (app);
+        \draw [arrow] (app) -- (redis);
+        \draw [arrow] (redis) -- (db);
+    \end{tikzpicture}
+    \caption{Multi-Level Caching Architecture}
+    \label{fig:caching}
+\end{figure}
+
+\textbf{Cache Configuration:}
+
+\begin{lstlisting}[style=javastyle, caption=Redis Cache Configuration, label=lst:cache_config]
+@Configuration
+@EnableCaching
+public class CacheConfig {
+    
+    @Bean
+    public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
+        RedisCacheConfiguration config = RedisCacheConfiguration.defaultCacheConfig()
+            .entryTtl(Duration.ofMinutes(10))
+            .serializeKeysWith(RedisSerializationContext.SerializationPair
+                .fromSerializer(new StringRedisSerializer()))
+            .serializeValuesWith(RedisSerializationContext.SerializationPair
+                .fromSerializer(new GenericJackson2JsonRedisSerializer()));
+                
+        return RedisCacheManager.builder(connectionFactory)
+            .cacheDefaults(config)
+            .transactionAware()
+            .build();
+    }
+}
+\end{lstlisting}
+
+\subsection{Connection Pooling}
+
+Efficient database connection management using HikariCP:
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|l|l|l|}
+        \hline
+        \textbf{Parameter} & \textbf{Value} & \textbf{Description} \\
+        \hline
+        maximumPoolSize & 20 & Maximum connections per pool \\
+        \hline
+        minimumIdle & 5 & Minimum idle connections \\
+        \hline
+        connectionTimeout & 30000 & Connection timeout (ms) \\
+        \hline
+        idleTimeout & 600000 & Idle timeout (ms) \\
+        \hline
+        maxLifetime & 1800000 & Maximum connection lifetime (ms) \\
+        \hline
+        leakDetectionThreshold & 60000 & Connection leak detection (ms) \\
+        \hline
+    \end{tabular}
+    \caption{HikariCP Connection Pool Configuration}
+    \label{tab:hikari_config}
+\end{table}
+
+\section{Deployment Architecture}
+
+\subsection{Containerization Strategy}
+
+The system uses Docker containers for consistent deployment across environments:
+
+\begin{lstlisting}[language=bash, caption=Docker Compose Configuration, label=lst:docker_compose]
+version: '3.8'
+services:
+  backend:
+    build: ./dynamic-db-connector
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=production
+      - SPRING_DATASOURCE_URL=${DB_URL}
+    depends_on:
+      - sqlserver
+      - rabbitmq
+      - redis
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+  model-api:
+    build: ./python-scripts/model_api
+    ports:
+      - "5001:5001"
+    environment:
+      - MISTRAL_API_URL=http://mistral-ai:11434
+    depends_on:
+      - mistral-ai
+\end{lstlisting}
+
+\subsection{Kubernetes Deployment}
+
+Production deployments utilize Kubernetes for orchestration:
+
+\begin{lstlisting}[language=yaml, caption=Kubernetes Deployment Configuration, label=lst:k8s_deployment]
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dynamic-db-backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+      - name: backend
+        image: dynamic-db-connector:latest
+        ports:
+        - containerPort: 8080
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: "production"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+\end{lstlisting}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{System Architecture Diagram}\\
+        \textcolor{darkgray}{Visual representation of the complete system architecture}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Complete System Architecture Visualization}
+    \label{fig:complete_architecture}
+\end{figure}
+
+% Chapter 3: Backend Development with Spring Boot
+\chapter{Backend Development with Spring Boot}
+
+\section{Spring Boot Framework Implementation}
+
+The Dynamic Database Connector backend leverages Spring Boot 3.5.3 to provide a robust, scalable, and maintainable server-side architecture. The implementation follows Spring Boot best practices and utilizes the framework's extensive ecosystem for enterprise-grade functionality.
+
+\subsection{Application Configuration}
+
+The main application class serves as the entry point and configuration hub:
+
+\begin{lstlisting}[style=javastyle, caption=Main Application Configuration, label=lst:main_application]
+@SpringBootApplication
+@EnableScheduling // Enables scheduled tasks for monitoring
+@EnableCaching    // Enables Redis-based caching
+@EnableJpaRepositories
+@ComponentScan(basePackages = "com.example.dynamicdbconnector")
+public class DynamicDbConnectorApplication {
+
+    public static void main(String[] args) {
+        // Set system properties for optimal performance
+        System.setProperty("spring.jpa.open-in-view", "false");
+        System.setProperty("logging.pattern.level", "%5p [%X{traceId},%X{spanId}]");
+        
+        SpringApplication app = new SpringApplication(DynamicDbConnectorApplication.class);
+        app.setAdditionalProfiles("production", "monitoring");
+        app.run(args);
+    }
+
+    @Bean
+    public WebMvcConfigurer corsConfigurer() {
+        return new WebMvcConfigurer() {
+            @Override
+            public void addCorsMappings(CorsRegistry registry) {
+                registry.addMapping("/api/**")
+                    .allowedOrigins("http://localhost:4200", "https://yourdomain.com")
+                    .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                    .allowedHeaders("*")
+                    .allowCredentials(true);
+            }
+        };
+    }
+}
+\end{lstlisting}
+
+\subsection{Configuration Properties}
+
+External configuration management using Spring Boot's configuration properties:
+
+\begin{lstlisting}[style=javastyle, caption=Application Properties Configuration, label=lst:app_properties]
+@ConfigurationProperties(prefix = "app")
+@Component
+@Data
+@Validated
+public class ApplicationProperties {
+    
+    @NotNull
+    private DatabaseConfig database = new DatabaseConfig();
+    
+    @NotNull
+    private SecurityConfig security = new SecurityConfig();
+    
+    @NotNull
+    private MonitoringConfig monitoring = new MonitoringConfig();
+    
+    @Data
+    public static class DatabaseConfig {
+        private int maxConnections = 20;
+        private int connectionTimeout = 30000;
+        private boolean enableMetrics = true;
+        private List<String> supportedDrivers = Arrays.asList(
+            "mysql", "postgresql", "sqlserver", "oracle", "h2"
+        );
+    }
+    
+    @Data
+    public static class SecurityConfig {
+        @NotBlank
+        private String jwtSecret;
+        private long jwtExpirationMs = 86400000; // 24 hours
+        private boolean enableAuditLogging = true;
+    }
+    
+    @Data
+    public static class MonitoringConfig {
+        private boolean enableHealthChecks = true;
+        private boolean enableMetrics = true;
+        private int healthCheckInterval = 30; // seconds
+    }
+}
+\end{lstlisting}
+
+\section{Database Connection Management}
+
+\subsection{Multi-Database Configuration}
+
+The system supports multiple database connections simultaneously:
+
+\begin{lstlisting}[style=javastyle, caption=Multi-Database Configuration, label=lst:multi_db_config]
+@Configuration
+@EnableTransactionManagement
+public class DatabaseConfig {
+    
+    @Autowired
+    private ApplicationProperties appProperties;
+    
+    @Bean
+    @Primary
+    @ConfigurationProperties("spring.datasource.primary")
+    public DataSource primaryDataSource() {
+        HikariConfig config = new HikariConfig();
+        config.setMaximumPoolSize(appProperties.getDatabase().getMaxConnections());
+        config.setConnectionTimeout(appProperties.getDatabase().getConnectionTimeout());
+        config.setIdleTimeout(600000);
+        config.setMaxLifetime(1800000);
+        config.setLeakDetectionThreshold(60000);
+        config.setPoolName("PrimaryPool");
+        
+        return new HikariDataSource(config);
+    }
+    
+    @Bean
+    @ConfigurationProperties("spring.datasource.analytics")
+    public DataSource analyticsDataSource() {
+        HikariConfig config = new HikariConfig();
+        config.setMaximumPoolSize(10);
+        config.setConnectionTimeout(20000);
+        config.setPoolName("AnalyticsPool");
+        
+        return new HikariDataSource(config);
+    }
+    
+    @Bean
+    public JdbcTemplate primaryJdbcTemplate(@Qualifier("primaryDataSource") DataSource dataSource) {
+        JdbcTemplate template = new JdbcTemplate(dataSource);
+        template.setQueryTimeout(30);
+        template.setFetchSize(1000);
+        return template;
+    }
+    
+    @Bean
+    public TransactionManager transactionManager(@Qualifier("primaryDataSource") DataSource dataSource) {
+        return new DataSourceTransactionManager(dataSource);
+    }
+}
+\end{lstlisting}
+
+\subsection{Dynamic Database Connection Service}
+
+Core service for managing database connections dynamically:
+
+\begin{lstlisting}[style=javastyle, caption=Database Connection Service, label=lst:db_connection_service]
+@Service
+@Transactional
+@Slf4j
+public class DatabaseConnectionService {
+    
+    private final Map<String, DataSource> connectionPool = new ConcurrentHashMap<>();
+    private final ConnectionMetrics connectionMetrics;
+    private final AuditService auditService;
+    
+    public DatabaseConnectionService(ConnectionMetrics connectionMetrics, 
+                                   AuditService auditService) {
+        this.connectionMetrics = connectionMetrics;
+        this.auditService = auditService;
+    }
+    
+    @Cacheable(value = "database-connections", key = "#connectionConfig.id")
+    public Connection createConnection(DatabaseConnectionConfig connectionConfig) {
+        try {
+            validateConnectionConfig(connectionConfig);
+            
+            DataSource dataSource = createDataSource(connectionConfig);
+            connectionPool.put(connectionConfig.getId(), dataSource);
+            
+            Connection connection = dataSource.getConnection();
+            
+            // Test the connection
+            if (!connection.isValid(5)) {
+                throw new DatabaseConnectionException("Connection validation failed");
+            }
+            
+            connectionMetrics.incrementActiveConnections(connectionConfig.getType());
+            auditService.logConnectionCreated(connectionConfig);
+            
+            log.info("Successfully created connection to {} database: {}", 
+                    connectionConfig.getType(), connectionConfig.getName());
+            
+            return connection;
+            
+        } catch (SQLException e) {
+            connectionMetrics.incrementConnectionErrors(connectionConfig.getType());
+            auditService.logConnectionError(connectionConfig, e);
+            throw new DatabaseConnectionException("Failed to create database connection", e);
+        }
+    }
+    
+    private DataSource createDataSource(DatabaseConnectionConfig config) {
+        HikariConfig hikariConfig = new HikariConfig();
+        hikariConfig.setJdbcUrl(buildJdbcUrl(config));
+        hikariConfig.setUsername(config.getUsername());
+        hikariConfig.setPassword(config.getPassword());
+        hikariConfig.setDriverClassName(getDriverClassName(config.getType()));
+        
+        // Connection pool settings
+        hikariConfig.setMaximumPoolSize(config.getMaxConnections());
+        hikariConfig.setMinimumIdle(config.getMinConnections());
+        hikariConfig.setConnectionTimeout(30000);
+        hikariConfig.setIdleTimeout(600000);
+        hikariConfig.setMaxLifetime(1800000);
+        hikariConfig.setPoolName(config.getName() + "-pool");
+        
+        // Security settings
+        hikariConfig.addDataSourceProperty("useSSL", config.isUseSSL());
+        hikariConfig.addDataSourceProperty("requireSSL", config.isRequireSSL());
+        
+        return new HikariDataSource(hikariConfig);
+    }
+    
+    private String buildJdbcUrl(DatabaseConnectionConfig config) {
+        return switch (config.getType().toLowerCase()) {
+            case "mysql" -> String.format(
+                "jdbc:mysql://%s:%d/%s?useSSL=%s&allowPublicKeyRetrieval=true",
+                config.getHost(), config.getPort(), config.getDatabase(), config.isUseSSL()
+            );
+            case "postgresql" -> String.format(
+                "jdbc:postgresql://%s:%d/%s?ssl=%s",
+                config.getHost(), config.getPort(), config.getDatabase(), config.isUseSSL()
+            );
+            case "sqlserver" -> String.format(
+                "jdbc:sqlserver://%s:%d;databaseName=%s;encrypt=%s;trustServerCertificate=true",
+                config.getHost(), config.getPort(), config.getDatabase(), config.isUseSSL()
+            );
+            case "oracle" -> String.format(
+                "jdbc:oracle:thin:@%s:%d:%s",
+                config.getHost(), config.getPort(), config.getDatabase()
+            );
+            default -> throw new UnsupportedDatabaseException("Unsupported database type: " + config.getType());
+        };
+    }
+    
+    private String getDriverClassName(String databaseType) {
+        return switch (databaseType.toLowerCase()) {
+            case "mysql" -> "com.mysql.cj.jdbc.Driver";
+            case "postgresql" -> "org.postgresql.Driver";
+            case "sqlserver" -> "com.microsoft.sqlserver.jdbc.SQLServerDriver";
+            case "oracle" -> "oracle.jdbc.OracleDriver";
+            case "h2" -> "org.h2.Driver";
+            default -> throw new UnsupportedDatabaseException("No driver available for: " + databaseType);
+        };
+    }
+    
+    @PreDestroy
+    public void closeAllConnections() {
+        connectionPool.values().forEach(dataSource -> {
+            if (dataSource instanceof HikariDataSource hikari) {
+                hikari.close();
+            }
+        });
+        connectionPool.clear();
+        log.info("All database connections closed");
+    }
+}
+\end{lstlisting}
+
+\section{RESTful API Implementation}
+
+\subsection{Database Management Controller}
+
+REST controller for database operations:
+
+\begin{lstlisting}[style=javastyle, caption=Database Management REST Controller, label=lst:db_controller]
+@RestController
+@RequestMapping("/api/databases")
+@Validated
+@SecurityRequirement(name = "bearerAuth")
+@Tag(name = "Database Management", description = "Database connection and management operations")
+public class DatabaseController {
+    
+    private final DatabaseConnectionService connectionService;
+    private final QueryExecutionService queryService;
+    private final DatabaseMetricsService metricsService;
+    
+    public DatabaseController(DatabaseConnectionService connectionService,
+                            QueryExecutionService queryService,
+                            DatabaseMetricsService metricsService) {
+        this.connectionService = connectionService;
+        this.queryService = queryService;
+        this.metricsService = metricsService;
+    }
+    
+    @PostMapping("/connections")
+    @Operation(summary = "Create new database connection")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('DB_MANAGER')")
+    public ResponseEntity<ConnectionResponse> createConnection(
+            @Valid @RequestBody DatabaseConnectionRequest request,
+            Principal principal) {
+        
+        try {
+            DatabaseConnectionConfig config = mapToConfig(request);
+            Connection connection = connectionService.createConnection(config);
+            
+            ConnectionResponse response = ConnectionResponse.builder()
+                .id(config.getId())
+                .name(config.getName())
+                .type(config.getType())
+                .status("ACTIVE")
+                .createdAt(Instant.now())
+                .createdBy(principal.getName())
+                .build();
+                
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+            
+        } catch (DatabaseConnectionException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+    
+    @GetMapping("/connections")
+    @Operation(summary = "List all database connections")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<List<ConnectionSummary>> listConnections(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String status) {
+        
+        Pageable pageable = PageRequest.of(page, size);
+        List<ConnectionSummary> connections = connectionService.findConnections(type, status, pageable);
+        
+        return ResponseEntity.ok(connections);
+    }
+    
+    @PostMapping("/connections/{connectionId}/test")
+    @Operation(summary = "Test database connection")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ConnectionTestResult> testConnection(
+            @PathVariable String connectionId) {
+        
+        ConnectionTestResult result = connectionService.testConnection(connectionId);
+        return ResponseEntity.ok(result);
+    }
+    
+    @PostMapping("/connections/{connectionId}/query")
+    @Operation(summary = "Execute database query")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<QueryResult> executeQuery(
+            @PathVariable String connectionId,
+            @Valid @RequestBody QueryRequest queryRequest) {
+        
+        try {
+            // Validate query for security (prevent DDL operations)
+            queryService.validateQuery(queryRequest.getQuery());
+            
+            QueryResult result = queryService.executeQuery(connectionId, queryRequest);
+            return ResponseEntity.ok(result);
+            
+        } catch (SecurityException e) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Query not allowed: " + e.getMessage());
+        } catch (SQLException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Query execution failed: " + e.getMessage());
+        }
+    }
+    
+    @GetMapping("/connections/{connectionId}/metrics")
+    @Operation(summary = "Get connection metrics")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<ConnectionMetrics> getConnectionMetrics(
+            @PathVariable String connectionId,
+            @RequestParam(defaultValue = "1h") String timeRange) {
+        
+        ConnectionMetrics metrics = metricsService.getMetrics(connectionId, timeRange);
+        return ResponseEntity.ok(metrics);
+    }
+    
+    @DeleteMapping("/connections/{connectionId}")
+    @Operation(summary = "Delete database connection")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteConnection(@PathVariable String connectionId) {
+        connectionService.deleteConnection(connectionId);
+        return ResponseEntity.noContent().build();
+    }
+}
+\end{lstlisting}
+
+\subsection{Analytics and AI Controller}
+
+Controller for AI-powered analytics operations:
+
+\begin{lstlisting}[style=javastyle, caption=Analytics REST Controller, label=lst:analytics_controller]
+@RestController
+@RequestMapping("/api/analytics")
+@Validated
+@SecurityRequirement(name = "bearerAuth")
+@Tag(name = "Analytics", description = "AI-powered database analytics operations")
+public class AnalyticsController {
+    
+    private final AnalysisService analysisService;
+    private final LogCollectorService logCollectorService;
+    private final ModelApiClient modelApiClient;
+    
+    @PostMapping("/logs/analyze")
+    @Operation(summary = "Analyze database logs using AI")
+    @PreAuthorize("hasRole('ANALYST') or hasRole('ADMIN')")
+    public ResponseEntity<AnalysisResult> analyzeLogs(
+            @Valid @RequestBody LogAnalysisRequest request) {
+        
+        try {
+            // Collect logs based on request criteria
+            List<LogEntry> logs = logCollectorService.collectLogs(request);
+            
+            // Perform LDA topic modeling
+            TopicModelingResult topicResult = analysisService.performTopicModeling(logs);
+            
+            // Enhance with Mistral 7B insights
+            AIInsights insights = modelApiClient.generateInsights(topicResult);
+            
+            AnalysisResult result = AnalysisResult.builder()
+                .analysisId(UUID.randomUUID().toString())
+                .topicModeling(topicResult)
+                .aiInsights(insights)
+                .processedLogCount(logs.size())
+                .analysisTimestamp(Instant.now())
+                .build();
+                
+            return ResponseEntity.ok(result);
+            
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, 
+                "Analysis failed: " + e.getMessage());
+        }
+    }
+    
+    @GetMapping("/insights")
+    @Operation(summary = "Get recent AI insights")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<List<InsightSummary>> getRecentInsights(
+            @RequestParam(defaultValue = "24h") String timeRange,
+            @RequestParam(required = false) String severity) {
+        
+        List<InsightSummary> insights = analysisService.getRecentInsights(timeRange, severity);
+        return ResponseEntity.ok(insights);
+    }
+    
+    @PostMapping("/predictions")
+    @Operation(summary = "Generate predictive insights")
+    @PreAuthorize("hasRole('ANALYST')")
+    public ResponseEntity<PredictionResult> generatePredictions(
+            @Valid @RequestBody PredictionRequest request) {
+        
+        PredictionResult predictions = analysisService.generatePredictions(request);
+        return ResponseEntity.ok(predictions);
+    }
+}
+\end{lstlisting}
+
+\section{Service Layer Implementation}
+
+\subsection{Core Service Architecture}
+
+The service layer encapsulates business logic and provides transactional boundaries:
+
+\begin{lstlisting}[style=javastyle, caption=Base Service Implementation, label=lst:base_service]
+@Service
+@Transactional
+@Slf4j
+public abstract class BaseService<T, ID> {
+    
+    protected final GenericRepository<T, ID> repository;
+    protected final ValidationService validationService;
+    protected final AuditService auditService;
+    
+    protected BaseService(GenericRepository<T, ID> repository,
+                         ValidationService validationService,
+                         AuditService auditService) {
+        this.repository = repository;
+        this.validationService = validationService;
+        this.auditService = auditService;
+    }
+    
+    @Transactional(readOnly = true)
+    public Optional<T> findById(ID id) {
+        log.debug("Finding entity by id: {}", id);
+        return repository.findById(id);
+    }
+    
+    @Transactional(readOnly = true)
+    public List<T> findAll(Pageable pageable) {
+        log.debug("Finding all entities with pagination: {}", pageable);
+        return repository.findAll(pageable).getContent();
+    }
+    
+    public T save(T entity) {
+        log.debug("Saving entity: {}", entity.getClass().getSimpleName());
+        
+        validationService.validate(entity);
+        T savedEntity = repository.save(entity);
+        auditService.logEntitySaved(savedEntity);
+        
+        return savedEntity;
+    }
+    
+    public void deleteById(ID id) {
+        log.debug("Deleting entity by id: {}", id);
+        
+        Optional<T> entity = repository.findById(id);
+        if (entity.isPresent()) {
+            repository.deleteById(id);
+            auditService.logEntityDeleted(entity.get());
+        } else {
+            throw new EntityNotFoundException("Entity not found with id: " + id);
+        }
+    }
+    
+    protected void validateEntity(T entity) {
+        Set<ConstraintViolation<T>> violations = validationService.validateEntity(entity);
+        if (!violations.isEmpty()) {
+            throw new ValidationException("Entity validation failed", violations);
+        }
+    }
+}
+\end{lstlisting}
+
+\subsection{Query Execution Service}
+
+Service for safe database query execution:
+
+\begin{lstlisting}[style=javastyle, caption=Query Execution Service, label=lst:query_service]
+@Service
+@Transactional
+@Slf4j
+public class QueryExecutionService {
+    
+    private final DatabaseConnectionService connectionService;
+    private final QueryValidationService queryValidator;
+    private final QueryMetricsService metricsService;
+    
+    private static final Set<String> FORBIDDEN_KEYWORDS = Set.of(
+        "DROP", "DELETE", "UPDATE", "INSERT", "CREATE", "ALTER", "TRUNCATE"
+    );
+    
+    public QueryResult executeQuery(String connectionId, QueryRequest request) {
+        Instant startTime = Instant.now();
+        
+        try {
+            // Validate query for security
+            validateQuery(request.getQuery());
+            
+            // Get database connection
+            Connection connection = connectionService.getConnection(connectionId);
+            
+            // Execute query with timeout
+            PreparedStatement statement = connection.prepareStatement(request.getQuery());
+            statement.setQueryTimeout(request.getTimeoutSeconds());
+            
+            QueryResult result;
+            if (isSelectQuery(request.getQuery())) {
+                result = executeSelectQuery(statement, request);
+            } else {
+                throw new SecurityException("Only SELECT queries are allowed");
+            }
+            
+            // Record metrics
+            Duration executionTime = Duration.between(startTime, Instant.now());
+            metricsService.recordQueryExecution(connectionId, request.getQuery(), 
+                                              executionTime, result.getRowCount());
+            
+            return result;
+            
+        } catch (SQLException e) {
+            metricsService.recordQueryError(connectionId, request.getQuery(), e);
+            throw new QueryExecutionException("Query execution failed", e);
+        }
+    }
+    
+    public void validateQuery(String query) {
+        if (query == null || query.trim().isEmpty()) {
+            throw new SecurityException("Query cannot be empty");
+        }
+        
+        String upperQuery = query.toUpperCase().trim();
+        
+        // Check for forbidden keywords
+        for (String keyword : FORBIDDEN_KEYWORDS) {
+            if (upperQuery.contains(keyword)) {
+                throw new SecurityException("Query contains forbidden keyword: " + keyword);
+            }
+        }
+        
+        // Additional security validations
+        if (upperQuery.contains("--") || upperQuery.contains("/*")) {
+            throw new SecurityException("Query contains potentially dangerous comments");
+        }
+        
+        if (upperQuery.contains(";") && !upperQuery.endsWith(";")) {
+            throw new SecurityException("Multiple statements not allowed");
+        }
+    }
+    
+    private QueryResult executeSelectQuery(PreparedStatement statement, QueryRequest request) 
+            throws SQLException {
+        
+        ResultSet resultSet = statement.executeQuery();
+        ResultSetMetaData metaData = resultSet.getMetaData();
+        
+        // Build column information
+        List<ColumnInfo> columns = new ArrayList<>();
+        for (int i = 1; i <= metaData.getColumnCount(); i++) {
+            ColumnInfo column = ColumnInfo.builder()
+                .name(metaData.getColumnName(i))
+                .type(metaData.getColumnTypeName(i))
+                .nullable(metaData.isNullable(i) == ResultSetMetaData.columnNullable)
+                .build();
+            columns.add(column);
+        }
+        
+        // Build result data with pagination
+        List<List<Object>> rows = new ArrayList<>();
+        int rowCount = 0;
+        int maxRows = request.getMaxRows() != null ? request.getMaxRows() : 1000;
+        
+        while (resultSet.next() && rowCount < maxRows) {
+            List<Object> row = new ArrayList<>();
+            for (int i = 1; i <= metaData.getColumnCount(); i++) {
+                row.add(resultSet.getObject(i));
+            }
+            rows.add(row);
+            rowCount++;
+        }
+        
+        return QueryResult.builder()
+            .columns(columns)
+            .rows(rows)
+            .rowCount(rowCount)
+            .hasMoreRows(resultSet.next()) // Check if there are more rows
+            .executionTime(Duration.between(Instant.now(), Instant.now()))
+            .build();
+    }
+    
+    private boolean isSelectQuery(String query) {
+        return query.trim().toUpperCase().startsWith("SELECT");
+    }
+}
+\end{lstlisting}
+
+\section{Error Handling and Logging}
+
+\subsection{Global Exception Handler}
+
+Centralized exception handling for consistent API responses:
+
+\begin{lstlisting}[style=javastyle, caption=Global Exception Handler, label=lst:exception_handler]
+@RestControllerAdvice
+@Slf4j
+public class GlobalExceptionHandler {
+    
+    @ExceptionHandler(DatabaseConnectionException.class)
+    public ResponseEntity<ErrorResponse> handleDatabaseConnectionException(
+            DatabaseConnectionException e, HttpServletRequest request) {
+        
+        log.error("Database connection error: {}", e.getMessage(), e);
+        
+        ErrorResponse error = ErrorResponse.builder()
+            .timestamp(Instant.now())
+            .status(HttpStatus.BAD_REQUEST.value())
+            .error("Database Connection Failed")
+            .message(e.getMessage())
+            .path(request.getRequestURI())
+            .build();
+            
+        return ResponseEntity.badRequest().body(error);
+    }
+    
+    @ExceptionHandler(ValidationException.class)
+    public ResponseEntity<ErrorResponse> handleValidationException(
+            ValidationException e, HttpServletRequest request) {
+        
+        log.warn("Validation error: {}", e.getMessage());
+        
+        ErrorResponse error = ErrorResponse.builder()
+            .timestamp(Instant.now())
+            .status(HttpStatus.BAD_REQUEST.value())
+            .error("Validation Failed")
+            .message(e.getMessage())
+            .path(request.getRequestURI())
+            .details(e.getViolations())
+            .build();
+            
+        return ResponseEntity.badRequest().body(error);
+    }
+    
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity<ErrorResponse> handleSecurityException(
+            SecurityException e, HttpServletRequest request) {
+        
+        log.error("Security violation: {} from {}", e.getMessage(), request.getRemoteAddr());
+        
+        ErrorResponse error = ErrorResponse.builder()
+            .timestamp(Instant.now())
+            .status(HttpStatus.FORBIDDEN.value())
+            .error("Security Violation")
+            .message("Access denied")
+            .path(request.getRequestURI())
+            .build();
+            
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+    
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleGenericException(
+            Exception e, HttpServletRequest request) {
+        
+        log.error("Unexpected error: {}", e.getMessage(), e);
+        
+        ErrorResponse error = ErrorResponse.builder()
+            .timestamp(Instant.now())
+            .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
+            .error("Internal Server Error")
+            .message("An unexpected error occurred")
+            .path(request.getRequestURI())
+            .build();
+            
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+    }
+}
+\end{lstlisting}
+
+\subsection{Audit and Monitoring}
+
+Comprehensive audit logging for security and compliance:
+
+\begin{lstlisting}[style=javastyle, caption=Audit Service Implementation, label=lst:audit_service]
+@Service
+@Transactional
+@Slf4j
+public class AuditService {
+    
+    private final AuditLogRepository auditRepository;
+    private final RabbitTemplate rabbitTemplate;
+    
+    @EventListener
+    @Async
+    public void handleDatabaseConnectionEvent(DatabaseConnectionEvent event) {
+        AuditLog auditLog = AuditLog.builder()
+            .eventType("DATABASE_CONNECTION")
+            .action(event.getAction())
+            .resourceId(event.getConnectionId())
+            .resourceType("DATABASE_CONNECTION")
+            .userId(event.getUserId())
+            .timestamp(Instant.now())
+            .details(event.getDetails())
+            .ipAddress(event.getIpAddress())
+            .userAgent(event.getUserAgent())
+            .build();
+            
+        auditRepository.save(auditLog);
+        
+        // Send to message queue for real-time processing
+        rabbitTemplate.convertAndSend("audit.exchange", "audit.database", auditLog);
+        
+        log.info("Database connection event audited: {} by user {}", 
+                event.getAction(), event.getUserId());
+    }
+    
+    @EventListener
+    @Async
+    public void handleQueryExecutionEvent(QueryExecutionEvent event) {
+        AuditLog auditLog = AuditLog.builder()
+            .eventType("QUERY_EXECUTION")
+            .action("EXECUTE")
+            .resourceId(event.getConnectionId())
+            .resourceType("DATABASE_QUERY")
+            .userId(event.getUserId())
+            .timestamp(Instant.now())
+            .details(Map.of(
+                "query", event.getQuery(),
+                "executionTime", event.getExecutionTime().toString(),
+                "rowCount", event.getRowCount()
+            ))
+            .ipAddress(event.getIpAddress())
+            .build();
+            
+        auditRepository.save(auditLog);
+        
+        // Check for suspicious query patterns
+        if (isSuspiciousQuery(event.getQuery())) {
+            log.warn("Suspicious query detected from user {}: {}", 
+                    event.getUserId(), event.getQuery());
+            rabbitTemplate.convertAndSend("security.exchange", "security.alert", auditLog);
+        }
+    }
+    
+    private boolean isSuspiciousQuery(String query) {
+        String upperQuery = query.toUpperCase();
+        return upperQuery.contains("UNION") || 
+               upperQuery.contains("--") || 
+               upperQuery.contains("/*") ||
+               upperQuery.length() > 10000;
+    }
+}
+\end{lstlisting}
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    \fbox{\begin{minipage}{0.8\textwidth}
+        \centering
+        \vspace{2cm}
+        \textcolor{darkgray}{\large [Screenshot Placeholder]}\\
+        \textcolor{darkgray}{Spring Boot Application Dashboard}\\
+        \textcolor{darkgray}{Backend monitoring and health check interface}
+        \vspace{2cm}
+    \end{minipage}}
+    \caption{Spring Boot Application Monitoring Dashboard}
+    \label{fig:spring_boot_dashboard}
+\end{figure}
+
+The Spring Boot backend provides a robust foundation for the Dynamic Database Connector, implementing enterprise-grade patterns for scalability, security, and maintainability while supporting the complex requirements of multi-database management and AI-powered analytics.
+
+% End of Chapter 3
+\clearpage
+
+% End of LaTeX document for now - this is the foundation, more chapters will be added
+\end{document}
