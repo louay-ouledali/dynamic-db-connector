@@ -1,0 +1,613 @@
+\chapter{Security Framework}
+\label{ch:security-framework}
+
+\section{Security Architecture Overview}
+
+The Dynamic Database Connector implements a comprehensive security framework designed to protect sensitive database information, user credentials, and system operations. Security is implemented as a foundational architectural principle across all system layers, ensuring defense-in-depth protection against various threat vectors.
+
+\subsection{Security Principles}
+
+The security framework is built upon industry-standard security principles:
+
+\begin{warningbox}
+\textbf{Core Security Principles:}
+\begin{itemize}
+    \item \textbf{Defense in Depth:} Multiple layers of security controls
+    \item \textbf{Principle of Least Privilege:} Minimal necessary access rights
+    \item \textbf{Zero Trust Architecture:} Never trust, always verify
+    \item \textbf{Encryption Everywhere:} Data protection in transit and at rest
+    \item \textbf{Audit and Compliance:} Comprehensive logging and monitoring
+    \item \textbf{Secure by Default:} Security-first configuration and deployment
+\end{itemize}
+\end{warningbox}
+
+\subsection{Threat Model}
+
+The security framework addresses multiple threat categories:
+
+\begin{table}[H]
+\centering
+\caption{Threat Categories and Mitigations}
+\label{tab:threat-model}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Threat Category} & \textbf{Risk Level} & \textbf{Primary Mitigations} \\
+\midrule
+Unauthorized Access & High & Authentication, authorization, MFA \\
+Data Breaches & High & Encryption, access controls, monitoring \\
+Injection Attacks & High & Input validation, parameterized queries \\
+Man-in-the-Middle & Medium & TLS/SSL, certificate validation \\
+Insider Threats & Medium & Audit logging, role separation, monitoring \\
+DDoS Attacks & Medium & Rate limiting, load balancing, CDN \\
+Configuration Drift & Low & Infrastructure as Code, monitoring \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Authentication and Authorization}
+
+\subsection{Multi-Factor Authentication}
+
+The system implements comprehensive authentication mechanisms:
+
+\begin{infobox}
+\textbf{Authentication Features:}
+\begin{itemize}
+    \item \textbf{Local Authentication:} Username/password with complexity requirements
+    \item \textbf{LDAP/Active Directory:} Enterprise directory integration
+    \item \textbf{OAuth 2.0/OpenID Connect:} Third-party identity provider integration
+    \item \textbf{Multi-Factor Authentication:} TOTP, SMS, and email verification
+    \item \textbf{SSO Integration:} SAML 2.0 and OAuth-based single sign-on
+    \item \textbf{API Key Authentication:} Service-to-service authentication
+\end{itemize}
+\end{infobox}
+
+\texttt{[SCREENSHOT: Login interface showing authentication options, MFA setup, and security settings]}
+
+\subsection{JWT Token Management}
+
+JSON Web Tokens provide stateless authentication with comprehensive security features:
+
+\begin{verbatim}
+@Component
+public class JwtTokenProvider {
+    
+    @Value("${app.jwt.secret}")
+    private String jwtSecret;
+    
+    @Value("${app.jwt.expiration}")
+    private int jwtExpirationInMs;
+    
+    @Value("${app.jwt.refresh-expiration}")
+    private int refreshTokenExpirationInMs;
+    
+    public JwtTokenPair generateTokenPair(UserPrincipal userPrincipal) {
+        Date accessTokenExpiry = new Date(System.currentTimeMillis() + jwtExpirationInMs);
+        Date refreshTokenExpiry = new Date(System.currentTimeMillis() + refreshTokenExpirationInMs);
+        
+        // Generate access token
+        String accessToken = Jwts.builder()
+                .setSubject(userPrincipal.getUsername())
+                .setIssuedAt(new Date())
+                .setExpiration(accessTokenExpiry)
+                .claim("authorities", getAuthorities(userPrincipal))
+                .claim("userId", userPrincipal.getId())
+                .claim("tokenType", "access")
+                .signWith(SignatureAlgorithm.HS512, jwtSecret)
+                .compact();
+        
+        // Generate refresh token
+        String refreshToken = Jwts.builder()
+                .setSubject(userPrincipal.getUsername())
+                .setIssuedAt(new Date())
+                .setExpiration(refreshTokenExpiry)
+                .claim("tokenType", "refresh")
+                .signWith(SignatureAlgorithm.HS512, jwtSecret)
+                .compact();
+        
+        return new JwtTokenPair(accessToken, refreshToken, 
+                               accessTokenExpiry, refreshTokenExpiry);
+    }
+    
+    public boolean validateToken(String authToken) {
+        try {
+            Claims claims = Jwts.parser()
+                    .setSigningKey(jwtSecret)
+                    .parseClaimsJws(authToken)
+                    .getBody();
+            
+            // Additional validation
+            String tokenType = claims.get("tokenType", String.class);
+            if (!"access".equals(tokenType)) {
+                return false;
+            }
+            
+            // Check token expiration with grace period
+            Date expiration = claims.getExpiration();
+            Date now = new Date();
+            return expiration.after(now);
+            
+        } catch (JwtException | IllegalArgumentException e) {
+            logger.error("Invalid JWT token: {}", e.getMessage());
+            return false;
+        }
+    }
+    
+    public String refreshAccessToken(String refreshToken) {
+        try {
+            Claims claims = Jwts.parser()
+                    .setSigningKey(jwtSecret)
+                    .parseClaimsJws(refreshToken)
+                    .getBody();
+            
+            String tokenType = claims.get("tokenType", String.class);
+            if (!"refresh".equals(tokenType)) {
+                throw new InvalidTokenException("Invalid refresh token type");
+            }
+            
+            String username = claims.getSubject();
+            UserPrincipal userPrincipal = loadUserByUsername(username);
+            
+            return generateTokenPair(userPrincipal).getAccessToken();
+            
+        } catch (JwtException e) {
+            throw new InvalidTokenException("Invalid refresh token", e);
+        }
+    }
+}
+\end{verbatim}
+
+\subsection{Role-Based Access Control (RBAC)}
+
+The system implements a hierarchical RBAC model with fine-grained permissions:
+
+\begin{figure}[H]
+\centering
+\texttt{[DIAGRAM: RBAC hierarchy showing roles, permissions, and user assignments]}
+\caption{Role-Based Access Control Hierarchy}
+\label{fig:rbac-hierarchy}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{System Roles and Permissions}
+\label{tab:roles-permissions}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Role} & \textbf{Description} & \textbf{Key Permissions} \\
+\midrule
+Super Admin & System administrator & All permissions, user management \\
+Database Admin & Database management & Database CRUD, schema management \\
+Analyst & Data analysis and reporting & Read access, report generation \\
+Operator & System monitoring & Read access, alert management \\
+Viewer & Read-only access & Dashboard viewing, report access \\
+API User & Service account & API access, automated operations \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Data Encryption}
+
+\subsection{Encryption at Rest}
+
+All sensitive data is encrypted using industry-standard encryption algorithms:
+
+\begin{successbox}
+\textbf{Encryption at Rest Features:}
+\begin{itemize}
+    \item \textbf{Database Credentials:} AES-256 encryption with key rotation
+    \item \textbf{Configuration Data:} Encrypted storage of sensitive settings
+    \item \textbf{Audit Logs:} Encrypted log storage with tamper protection
+    \item \textbf{Backup Data:} Encrypted backups with secure key management
+    \item \textbf{Session Data:} Encrypted session storage in Redis
+    \item \textbf{File Storage:} Encrypted file system or object storage
+\end{itemize}
+\end{successbox}
+
+\subsection{Encryption Implementation}
+
+\begin{verbatim}
+@Component
+public class EncryptionService {
+    
+    private static final String ALGORITHM = "AES";
+    private static final String TRANSFORMATION = "AES/GCM/NoPadding";
+    private static final int GCM_IV_LENGTH = 12;
+    private static final int GCM_TAG_LENGTH = 16;
+    
+    @Value("${app.encryption.key}")
+    private String encryptionKey;
+    
+    @Autowired
+    private KeyManagementService keyManager;
+    
+    public String encrypt(String plaintext) {
+        try {
+            SecretKeySpec secretKey = new SecretKeySpec(
+                Base64.getDecoder().decode(encryptionKey), ALGORITHM);
+            
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+            
+            // Generate random IV
+            byte[] iv = new byte[GCM_IV_LENGTH];
+            SecureRandom.getInstanceStrong().nextBytes(iv);
+            
+            GCMParameterSpec parameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH * 8, iv);
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey, parameterSpec);
+            
+            byte[] encryptedData = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+            
+            // Combine IV and encrypted data
+            byte[] encryptedWithIv = new byte[GCM_IV_LENGTH + encryptedData.length];
+            System.arraycopy(iv, 0, encryptedWithIv, 0, GCM_IV_LENGTH);
+            System.arraycopy(encryptedData, 0, encryptedWithIv, GCM_IV_LENGTH, encryptedData.length);
+            
+            return Base64.getEncoder().encodeToString(encryptedWithIv);
+            
+        } catch (Exception e) {
+            throw new EncryptionException("Failed to encrypt data", e);
+        }
+    }
+    
+    public String decrypt(String encryptedData) {
+        try {
+            byte[] decodedData = Base64.getDecoder().decode(encryptedData);
+            
+            // Extract IV and encrypted data
+            byte[] iv = new byte[GCM_IV_LENGTH];
+            byte[] encrypted = new byte[decodedData.length - GCM_IV_LENGTH];
+            
+            System.arraycopy(decodedData, 0, iv, 0, GCM_IV_LENGTH);
+            System.arraycopy(decodedData, GCM_IV_LENGTH, encrypted, 0, encrypted.length);
+            
+            SecretKeySpec secretKey = new SecretKeySpec(
+                Base64.getDecoder().decode(encryptionKey), ALGORITHM);
+            
+            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+            GCMParameterSpec parameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH * 8, iv);
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, parameterSpec);
+            
+            byte[] decryptedData = cipher.doFinal(encrypted);
+            return new String(decryptedData, StandardCharsets.UTF_8);
+            
+        } catch (Exception e) {
+            throw new DecryptionException("Failed to decrypt data", e);
+        }
+    }
+    
+    @Scheduled(fixedRate = 86400000) // Daily key rotation
+    public void rotateEncryptionKey() {
+        try {
+            String newKey = keyManager.generateNewKey();
+            reencryptAllData(encryptionKey, newKey);
+            encryptionKey = newKey;
+            keyManager.updateActiveKey(newKey);
+            
+            logger.info("Encryption key rotated successfully");
+        } catch (Exception e) {
+            logger.error("Failed to rotate encryption key", e);
+        }
+    }
+}
+\end{verbatim}
+
+\subsection{Encryption in Transit}
+
+All network communications are protected using TLS/SSL encryption:
+
+\begin{itemize}
+    \item \textbf{HTTPS Enforcement:} All web traffic encrypted with TLS 1.3
+    \item \textbf{Database Connections:} Encrypted database connections with certificate validation
+    \item \textbf{API Communications:} TLS encryption for all API endpoints
+    \item \textbf{Message Queue:} Encrypted RabbitMQ connections with AMQPS
+    \item \textbf{Internal Services:} mTLS for microservice communication
+\end{itemize}
+
+\section{Input Validation and Security}
+
+\subsection{SQL Injection Prevention}
+
+The system implements comprehensive protection against SQL injection attacks:
+
+\begin{warningbox}
+\textbf{SQL Injection Protection Measures:}
+\begin{itemize}
+    \item \textbf{Parameterized Queries:} Exclusive use of prepared statements
+    \item \textbf{Input Sanitization:} Comprehensive input validation and sanitization
+    \item \textbf{Query Whitelist:} Approved query patterns and operations
+    \item \textbf{Stored Procedures:} Preference for stored procedures where applicable
+    \item \textbf{Least Privilege:} Database accounts with minimal necessary permissions
+    \item \textbf{Query Analysis:} Real-time analysis of query patterns for anomalies
+\end{itemize}
+\end{warningbox}
+
+\subsection{Input Validation Framework}
+
+\begin{verbatim}
+@Component
+public class SecurityValidator {
+    
+    private static final Pattern SQL_INJECTION_PATTERN = Pattern.compile(
+        "(?i).*(union|select|insert|update|delete|drop|create|alter|exec|execute|script|javascript|vbscript).*"
+    );
+    
+    private static final Pattern XSS_PATTERN = Pattern.compile(
+        "(?i).*(<script|javascript:|vbscript:|onload|onerror|onclick).*"
+    );
+    
+    public ValidationResult validateSqlQuery(String query) {
+        ValidationResult result = new ValidationResult();
+        
+        if (StringUtils.isBlank(query)) {
+            result.addError("Query cannot be empty");
+            return result;
+        }
+        
+        // Check for SQL injection patterns
+        if (containsPotentialSqlInjection(query)) {
+            result.addError("Query contains potentially dangerous patterns");
+        }
+        
+        // Validate query structure
+        try {
+            JSqlParser parser = CCJSqlParserUtil.parse(query);
+            validateParsedQuery(parser, result);
+        } catch (JSQLParserException e) {
+            result.addError("Invalid SQL syntax: " + e.getMessage());
+        }
+        
+        // Check against whitelist
+        if (!isWhitelistedOperation(query)) {
+            result.addError("Query operation not permitted");
+        }
+        
+        return result;
+    }
+    
+    public String sanitizeInput(String input) {
+        if (input == null) {
+            return null;
+        }
+        
+        // Remove potential XSS content
+        String sanitized = input.replaceAll("<script[^>]*>.*?</script>", "");
+        sanitized = sanitized.replaceAll("javascript:", "");
+        sanitized = sanitized.replaceAll("vbscript:", "");
+        
+        // Encode HTML entities
+        sanitized = StringEscapeUtils.escapeHtml4(sanitized);
+        
+        // Remove SQL injection patterns
+        sanitized = sanitized.replaceAll("'", "''"); // Escape single quotes
+        
+        return sanitized;
+    }
+    
+    public boolean validateCredentials(String username, String password) {
+        // Password complexity validation
+        if (password.length() < 8) {
+            return false;
+        }
+        
+        boolean hasUpper = password.chars().anyMatch(Character::isUpperCase);
+        boolean hasLower = password.chars().anyMatch(Character::isLowerCase);
+        boolean hasDigit = password.chars().anyMatch(Character::isDigit);
+        boolean hasSpecial = password.chars().anyMatch(ch -> "!@#$%^&*()".indexOf(ch) >= 0);
+        
+        return hasUpper && hasLower && hasDigit && hasSpecial;
+    }
+    
+    private boolean containsPotentialSqlInjection(String query) {
+        return SQL_INJECTION_PATTERN.matcher(query).matches();
+    }
+    
+    private boolean isWhitelistedOperation(String query) {
+        String upperQuery = query.trim().toUpperCase();
+        return upperQuery.startsWith("SELECT") || 
+               upperQuery.startsWith("SHOW") || 
+               upperQuery.startsWith("DESCRIBE") ||
+               upperQuery.startsWith("EXPLAIN");
+    }
+}
+\end{verbatim}
+
+\section{Audit and Compliance}
+
+\subsection{Comprehensive Audit Logging}
+
+The system maintains detailed audit logs for security and compliance purposes:
+
+\begin{table}[H]
+\centering
+\caption{Audit Event Categories}
+\label{tab:audit-events}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Event Category} & \textbf{Examples} & \textbf{Retention Period} \\
+\midrule
+Authentication & Login, logout, failed attempts & 2 years \\
+Authorization & Permission grants, denials, changes & 2 years \\
+Data Access & Query execution, data viewing & 1 year \\
+Configuration & System changes, user management & 7 years \\
+Security Events & Intrusion attempts, policy violations & 7 years \\
+Administrative & Backup, restore, maintenance & 3 years \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Audit Implementation}
+
+\begin{verbatim}
+@Service
+public class AuditService {
+    
+    @Autowired
+    private AuditLogRepository auditRepository;
+    
+    @Autowired
+    private EncryptionService encryptionService;
+    
+    @Async
+    public void logSecurityEvent(SecurityEvent event) {
+        try {
+            AuditLog auditLog = new AuditLog();
+            auditLog.setEventType(event.getType());
+            auditLog.setUserId(getCurrentUserId());
+            auditLog.setUsername(getCurrentUsername());
+            auditLog.setIpAddress(getCurrentIpAddress());
+            auditLog.setUserAgent(getCurrentUserAgent());
+            auditLog.setTimestamp(LocalDateTime.now());
+            auditLog.setDetails(encryptionService.encrypt(event.getDetails()));
+            auditLog.setSeverity(event.getSeverity());
+            auditLog.setResource(event.getResource());
+            auditLog.setAction(event.getAction());
+            auditLog.setResult(event.getResult());
+            
+            // Add digital signature for tamper detection
+            auditLog.setSignature(generateSignature(auditLog));
+            
+            auditRepository.save(auditLog);
+            
+            // Alert on high-severity events
+            if (event.getSeverity() == Severity.HIGH) {
+                alertService.sendSecurityAlert(event);
+            }
+            
+        } catch (Exception e) {
+            logger.error("Failed to log audit event", e);
+            // Use fallback logging mechanism
+            fallbackAuditLogger.log(event);
+        }
+    }
+    
+    public List<AuditLog> searchAuditLogs(AuditSearchCriteria criteria) {
+        // Validate search permissions
+        validateAuditSearchAccess();
+        
+        // Build search query
+        Specification<AuditLog> spec = buildSearchSpecification(criteria);
+        
+        // Execute search with pagination
+        Page<AuditLog> results = auditRepository.findAll(spec, 
+                                                        criteria.getPageable());
+        
+        // Decrypt details for authorized users
+        return results.getContent().stream()
+                .map(this::decryptAuditDetails)
+                .collect(Collectors.toList());
+    }
+    
+    private String generateSignature(AuditLog auditLog) {
+        try {
+            String data = auditLog.getUserId() + auditLog.getTimestamp() + 
+                         auditLog.getEventType() + auditLog.getDetails();
+            
+            Mac mac = Mac.getInstance("HmacSHA256");
+            SecretKeySpec secretKey = new SecretKeySpec(
+                getSigningKey().getBytes(), "HmacSHA256");
+            mac.init(secretKey);
+            
+            byte[] signature = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+            return Base64.getEncoder().encodeToString(signature);
+            
+        } catch (Exception e) {
+            throw new AuditException("Failed to generate audit signature", e);
+        }
+    }
+    
+    public boolean verifyAuditIntegrity(AuditLog auditLog) {
+        String expectedSignature = generateSignature(auditLog);
+        return MessageDigest.isEqual(
+            expectedSignature.getBytes(),
+            auditLog.getSignature().getBytes()
+        );
+    }
+}
+\end{verbatim}
+
+\section{Security Monitoring and Alerting}
+
+\subsection{Real-Time Security Monitoring}
+
+The system implements continuous security monitoring with automated threat detection:
+
+\begin{infobox}
+\textbf{Security Monitoring Features:}
+\begin{itemize}
+    \item \textbf{Intrusion Detection:} Real-time detection of suspicious activities
+    \item \textbf{Anomaly Detection:} AI-powered identification of unusual patterns
+    \item \textbf{Brute Force Protection:} Account lockout and rate limiting
+    \item \textbf{Geographic Analysis:} Location-based access pattern analysis
+    \item \textbf{Behavioral Analytics:} User behavior baseline and deviation detection
+    \item \textbf{Threat Intelligence:} Integration with external threat feeds
+\end{itemize}
+\end{infobox}
+
+\texttt{[SCREENSHOT: Security monitoring dashboard showing threat detection, alerts, and security metrics]}
+
+\subsection{Incident Response Framework}
+
+\begin{verbatim}
+@Service
+public class SecurityIncidentService {
+    
+    @Autowired
+    private AlertService alertService;
+    
+    @Autowired
+    private UserService userService;
+    
+    @EventListener
+    public void handleSecurityIncident(SecurityIncidentEvent event) {
+        IncidentSeverity severity = assessIncidentSeverity(event);
+        
+        // Create incident record
+        SecurityIncident incident = new SecurityIncident();
+        incident.setType(event.getType());
+        incident.setSeverity(severity);
+        incident.setTimestamp(LocalDateTime.now());
+        incident.setDetails(event.getDetails());
+        incident.setStatus(IncidentStatus.DETECTED);
+        
+        // Automated response based on severity
+        switch (severity) {
+            case CRITICAL:
+                handleCriticalIncident(incident);
+                break;
+            case HIGH:
+                handleHighSeverityIncident(incident);
+                break;
+            case MEDIUM:
+                handleMediumSeverityIncident(incident);
+                break;
+            case LOW:
+                handleLowSeverityIncident(incident);
+                break;
+        }
+        
+        // Log incident
+        auditService.logSecurityEvent(
+            SecurityEvent.incidentDetected(incident));
+    }
+    
+    private void handleCriticalIncident(SecurityIncident incident) {
+        // Immediate account lockdown
+        if (incident.getType() == IncidentType.ACCOUNT_COMPROMISE) {
+            userService.lockAccount(incident.getUserId());
+        }
+        
+        // Block suspicious IP addresses
+        if (incident.getIpAddress() != null) {
+            firewallService.blockIpAddress(incident.getIpAddress());
+        }
+        
+        // Immediate notification to security team
+        alertService.sendCriticalSecurityAlert(incident);
+        
+        // Initiate incident response procedure
+        incidentResponseService.initiateResponse(incident);
+    }
+}
+\end{verbatim}
+
+This comprehensive security framework ensures that the Dynamic Database Connector maintains the highest levels of security while enabling productive database management operations. The following chapters will explore deployment strategies and operational procedures that maintain these security standards in production environments.

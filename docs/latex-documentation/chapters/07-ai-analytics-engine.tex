@@ -1,0 +1,920 @@
+\chapter{AI Analytics Engine}
+\label{ch:ai-analytics-engine}
+
+\section{Artificial Intelligence Framework}
+
+The Dynamic Database Connector integrates advanced artificial intelligence capabilities through a sophisticated Python-based analytics engine. This system combines traditional machine learning techniques with modern large language models to provide intelligent insights, predictive analytics, and natural language processing capabilities for database operations.
+
+\subsection{AI Architecture Overview}
+
+The AI engine employs a multi-layered architecture designed for scalability, accuracy, and real-time processing:
+
+\begin{figure}[H]
+\centering
+\texttt{[DIAGRAM: AI Engine Architecture showing data ingestion, processing pipelines, model serving, and integration layers]}
+\caption{AI Analytics Engine Architecture}
+\label{fig:ai-architecture}
+\end{figure}
+
+\begin{infobox}
+\textbf{AI Engine Components:}
+\begin{itemize}
+    \item \textbf{Data Ingestion Layer:} Real-time log processing and data stream management
+    \item \textbf{Preprocessing Pipeline:} Text cleaning, tokenization, and feature extraction
+    \item \textbf{Model Serving Layer:} LDA topic modeling and Mistral 7B language model
+    \item \textbf{Analysis Engine:} Pattern recognition, anomaly detection, and insight generation
+    \item \textbf{Integration Layer:} API endpoints for seamless backend integration
+\end{itemize}
+\end{infobox}
+
+\subsection{Technology Stack}
+
+\begin{table}[H]
+\centering
+\caption{AI Engine Technology Stack}
+\label{tab:ai-tech-stack}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Component} & \textbf{Technology} & \textbf{Purpose} \\
+\midrule
+Core Framework & Python 3.11+ & Primary development language \\
+Machine Learning & scikit-learn & Traditional ML algorithms and preprocessing \\
+Topic Modeling & Gensim & LDA implementation and topic analysis \\
+Language Model & Mistral 7B (via Ollama) & Large language model for NLP tasks \\
+Natural Language Processing & NLTK, spaCy & Text processing and analysis \\
+Numerical Computing & NumPy, Pandas & Data manipulation and numerical operations \\
+Web Framework & FastAPI & REST API endpoints and documentation \\
+Message Processing & Pika (RabbitMQ client) & Asynchronous message handling \\
+Data Visualization & Matplotlib, Plotly & Chart generation and data visualization \\
+Database Connectivity & SQLAlchemy & Database integration and ORM \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Log Analysis and Topic Modeling}
+
+\subsection{Latent Dirichlet Allocation (LDA) Implementation}
+
+The system employs LDA for unsupervised topic discovery in database logs and system events:
+
+\begin{successbox}
+\textbf{LDA Topic Modeling Benefits:}
+\begin{itemize}
+    \item \textbf{Automatic Pattern Discovery:} Identifies hidden topics without manual categorization
+    \item \textbf{Scalable Processing:} Handles large volumes of log data efficiently
+    \item \textbf{Flexible Topic Count:} Dynamically determines optimal number of topics
+    \item \textbf{Coherence Optimization:} Ensures semantically meaningful topic clusters
+    \item \textbf{Real-time Updates:} Continuous model updates with new data streams
+\end{itemize}
+\end{successbox}
+
+\subsection{LDA Implementation Details}
+
+The LDA implementation follows best practices for text analysis and topic modeling:
+
+\begin{verbatim}
+import gensim
+from gensim import corpora, models
+from gensim.models import CoherenceModel
+import nltk
+from nltk.corpus import stopwords
+import pandas as pd
+
+class LDATopicModeler:
+    def __init__(self, num_topics=10, alpha='auto', beta='auto'):
+        self.num_topics = num_topics
+        self.alpha = alpha
+        self.beta = beta
+        self.model = None
+        self.dictionary = None
+        self.corpus = None
+        self.stopwords = set(stopwords.words('english'))
+        
+    def preprocess_text(self, texts):
+        """
+        Preprocess text data for topic modeling
+        """
+        processed_texts = []
+        for text in texts:
+            # Convert to lowercase and remove special characters
+            text = re.sub(r'[^a-zA-Z0-9\s]', '', text.lower())
+            
+            # Tokenization
+            tokens = nltk.word_tokenize(text)
+            
+            # Remove stopwords and short tokens
+            tokens = [token for token in tokens 
+                     if token not in self.stopwords and len(token) > 2]
+            
+            processed_texts.append(tokens)
+        
+        return processed_texts
+    
+    def train_model(self, texts):
+        """
+        Train LDA model on preprocessed texts
+        """
+        processed_texts = self.preprocess_text(texts)
+        
+        # Create dictionary and corpus
+        self.dictionary = corpora.Dictionary(processed_texts)
+        self.dictionary.filter_extremes(no_below=2, no_above=0.5)
+        self.corpus = [self.dictionary.doc2bow(text) for text in processed_texts]
+        
+        # Train LDA model
+        self.model = models.LdaModel(
+            corpus=self.corpus,
+            id2word=self.dictionary,
+            num_topics=self.num_topics,
+            alpha=self.alpha,
+            eta=self.beta,
+            random_state=42,
+            passes=10,
+            per_word_topics=True
+        )
+        
+        # Calculate coherence score
+        coherence_model = CoherenceModel(
+            model=self.model,
+            texts=processed_texts,
+            dictionary=self.dictionary,
+            coherence='c_v'
+        )
+        coherence_score = coherence_model.get_coherence()
+        
+        return {
+            'coherence_score': coherence_score,
+            'num_topics': self.num_topics,
+            'model_info': self.get_model_info()
+        }
+    
+    def get_topics(self, num_words=10):
+        """
+        Extract topics with top words
+        """
+        topics = []
+        for idx in range(self.num_topics):
+            topic_words = self.model.show_topic(idx, topn=num_words)
+            topics.append({
+                'topic_id': idx,
+                'words': [(word, round(prob, 4)) for word, prob in topic_words],
+                'coherence': self.calculate_topic_coherence(idx)
+            })
+        return topics
+\end{verbatim}
+
+\subsection{Topic Analysis Results}
+
+The LDA engine generates comprehensive topic analysis results for database logs:
+
+\begin{table}[H]
+\centering
+\caption{Sample Topic Analysis Results}
+\label{tab:topic-analysis}
+\begin{tabular}{@{}lllr@{}}
+\toprule
+\textbf{Topic ID} & \textbf{Topic Name} & \textbf{Key Words} & \textbf{Confidence} \\
+\midrule
+0 & Connection Issues & connection, timeout, failed, error & 0.89 \\
+1 & Query Performance & query, slow, execution, time & 0.92 \\
+2 & Security Events & login, authentication, access, denied & 0.87 \\
+3 & System Maintenance & backup, maintenance, scheduled, complete & 0.94 \\
+4 & Resource Usage & memory, cpu, disk, usage & 0.91 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Large Language Model Integration}
+
+\subsection{Mistral 7B Implementation}
+
+The system integrates Mistral 7B through Ollama for advanced natural language processing capabilities:
+
+\begin{warningbox}
+\textbf{Mistral 7B Capabilities:}
+\begin{itemize}
+    \item \textbf{Natural Language Queries:} Convert plain English questions to SQL queries
+    \item \textbf{Log Interpretation:} Provide human-readable explanations of technical logs
+    \item \textbf{Anomaly Explanation:} Generate detailed explanations for detected anomalies
+    \item \textbf{Insight Generation:} Create actionable insights from data patterns
+    \item \textbf{Report Summarization:} Automatic summarization of complex technical reports
+\end{itemize}
+\end{warningbox}
+
+\subsection{Mistral Integration Implementation}
+
+The Mistral integration provides chat-based interfaces for natural language database operations:
+
+\begin{verbatim}
+import requests
+import json
+from typing import Dict, List, Optional
+
+class MistralChatService:
+    def __init__(self, ollama_url: str = "http://localhost:11434"):
+        self.ollama_url = ollama_url
+        self.model_name = "mistral:7b"
+        self.conversation_history = []
+        
+    def initialize_model(self):
+        """
+        Ensure Mistral model is available and loaded
+        """
+        try:
+            response = requests.get(f"{self.ollama_url}/api/tags")
+            models = response.json().get('models', [])
+            
+            if not any(model['name'] == self.model_name for model in models):
+                self.pull_model()
+            
+            return True
+        except Exception as e:
+            logger.error(f"Failed to initialize Mistral model: {e}")
+            return False
+    
+    def pull_model(self):
+        """
+        Download Mistral model if not available
+        """
+        payload = {"name": self.model_name}
+        response = requests.post(
+            f"{self.ollama_url}/api/pull",
+            json=payload,
+            stream=True
+        )
+        
+        for line in response.iter_lines():
+            if line:
+                data = json.loads(line)
+                if 'status' in data:
+                    logger.info(f"Model pull status: {data['status']}")
+    
+    def generate_response(self, prompt: str, context: Optional[Dict] = None) -> str:
+        """
+        Generate response using Mistral model
+        """
+        # Prepare system prompt with context
+        system_prompt = self.build_system_prompt(context)
+        full_prompt = f"{system_prompt}\n\nUser: {prompt}\nAssistant:"
+        
+        payload = {
+            "model": self.model_name,
+            "prompt": full_prompt,
+            "stream": False,
+            "options": {
+                "temperature": 0.7,
+                "max_tokens": 500,
+                "top_p": 0.9
+            }
+        }
+        
+        try:
+            response = requests.post(
+                f"{self.ollama_url}/api/generate",
+                json=payload,
+                timeout=60
+            )
+            
+            if response.status_code == 200:
+                result = response.json()
+                return result.get('response', 'No response generated')
+            else:
+                logger.error(f"Mistral API error: {response.status_code}")
+                return "Error generating response"
+                
+        except Exception as e:
+            logger.error(f"Failed to generate response: {e}")
+            return "Service temporarily unavailable"
+    
+    def build_system_prompt(self, context: Optional[Dict] = None) -> str:
+        """
+        Build system prompt with database context
+        """
+        base_prompt = """
+        You are a database expert assistant helping users understand and manage 
+        their database systems. You can interpret logs, explain database concepts, 
+        and provide actionable recommendations.
+        """
+        
+        if context:
+            if 'database_schema' in context:
+                base_prompt += f"\nDatabase Schema: {context['database_schema']}"
+            if 'recent_metrics' in context:
+                base_prompt += f"\nRecent Metrics: {context['recent_metrics']}"
+            if 'error_patterns' in context:
+                base_prompt += f"\nError Patterns: {context['error_patterns']}"
+        
+        return base_prompt
+    
+    def explain_log_pattern(self, log_entries: List[str], 
+                           topic_analysis: Dict) -> str:
+        """
+        Generate explanation for log patterns using topic analysis
+        """
+        context = {
+            'log_entries': log_entries[:5],  # Sample entries
+            'topics': topic_analysis.get('topics', []),
+            'patterns': topic_analysis.get('patterns', [])
+        }
+        
+        prompt = f"""
+        Analyze the following log pattern and provide insights:
+        
+        Log Entries: {log_entries[:3]}
+        Identified Topics: {[topic['name'] for topic in context['topics']]}
+        
+        Please explain what this pattern indicates and recommend any actions.
+        """
+        
+        return self.generate_response(prompt, context)
+\end{verbatim}
+
+\section{Anomaly Detection System}
+
+\subsection{Multi-Algorithm Approach}
+
+The anomaly detection system employs multiple algorithms to identify unusual patterns:
+
+\begin{table}[H]
+\centering
+\caption{Anomaly Detection Algorithms}
+\label{tab:anomaly-algorithms}
+\begin{tabular}{@{}llp{6cm}@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Use Case} & \textbf{Description} \\
+\midrule
+Isolation Forest & Multivariate anomalies & Isolates anomalies using random partitions \\
+Local Outlier Factor & Density-based detection & Identifies outliers based on local density \\
+One-Class SVM & Boundary detection & Creates decision boundary for normal behavior \\
+Statistical Z-Score & Threshold-based & Identifies values beyond statistical thresholds \\
+LSTM Autoencoder & Temporal patterns & Detects anomalies in time-series data \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Anomaly Detection Implementation}
+
+\begin{verbatim}
+from sklearn.ensemble import IsolationForest
+from sklearn.neighbors import LocalOutlierFactor
+from sklearn.svm import OneClassSVM
+from sklearn.preprocessing import StandardScaler
+import numpy as np
+import pandas as pd
+
+class AnomalyDetector:
+    def __init__(self):
+        self.models = {
+            'isolation_forest': IsolationForest(
+                contamination=0.1,
+                random_state=42
+            ),
+            'lof': LocalOutlierFactor(
+                n_neighbors=20,
+                contamination=0.1
+            ),
+            'ocsvm': OneClassSVM(
+                nu=0.1,
+                kernel='rbf',
+                gamma='scale'
+            )
+        }
+        self.scaler = StandardScaler()
+        self.is_fitted = False
+    
+    def fit(self, normal_data: pd.DataFrame):
+        """
+        Train anomaly detection models on normal data
+        """
+        # Normalize features
+        scaled_data = self.scaler.fit_transform(normal_data)
+        
+        # Train models
+        self.models['isolation_forest'].fit(scaled_data)
+        self.models['ocsvm'].fit(scaled_data)
+        
+        self.is_fitted = True
+        
+        return {
+            'models_trained': len(self.models),
+            'training_samples': len(normal_data),
+            'feature_count': normal_data.shape[1]
+        }
+    
+    def detect_anomalies(self, data: pd.DataFrame) -> Dict:
+        """
+        Detect anomalies using ensemble of algorithms
+        """
+        if not self.is_fitted:
+            raise ValueError("Models must be trained before detection")
+        
+        scaled_data = self.scaler.transform(data)
+        results = {}
+        
+        # Isolation Forest predictions
+        if_predictions = self.models['isolation_forest'].predict(scaled_data)
+        if_scores = self.models['isolation_forest'].score_samples(scaled_data)
+        
+        # One-Class SVM predictions
+        svm_predictions = self.models['ocsvm'].predict(scaled_data)
+        svm_scores = self.models['ocsvm'].score_samples(scaled_data)
+        
+        # LOF predictions (fit_predict for LOF)
+        lof_predictions = self.models['lof'].fit_predict(scaled_data)
+        lof_scores = self.models['lof'].negative_outlier_factor_
+        
+        # Ensemble prediction (majority vote)
+        ensemble_predictions = []
+        for i in range(len(data)):
+            votes = [
+                if_predictions[i],
+                svm_predictions[i],
+                lof_predictions[i]
+            ]
+            # Anomaly if majority algorithms agree
+            prediction = 1 if votes.count(-1) >= 2 else -1
+            ensemble_predictions.append(prediction)
+        
+        # Calculate anomaly scores
+        anomaly_indices = np.where(np.array(ensemble_predictions) == -1)[0]
+        
+        results = {
+            'anomaly_count': len(anomaly_indices),
+            'total_samples': len(data),
+            'anomaly_percentage': len(anomaly_indices) / len(data) * 100,
+            'anomaly_indices': anomaly_indices.tolist(),
+            'individual_predictions': {
+                'isolation_forest': if_predictions.tolist(),
+                'one_class_svm': svm_predictions.tolist(),
+                'local_outlier_factor': lof_predictions.tolist()
+            },
+            'anomaly_scores': {
+                'isolation_forest': if_scores.tolist(),
+                'one_class_svm': svm_scores.tolist(),
+                'local_outlier_factor': lof_scores.tolist()
+            },
+            'ensemble_predictions': ensemble_predictions
+        }
+        
+        return results
+    
+    def explain_anomaly(self, sample_index: int, data: pd.DataFrame, 
+                       feature_names: List[str]) -> Dict:
+        """
+        Generate explanation for detected anomaly
+        """
+        sample = data.iloc[sample_index]
+        scaled_sample = self.scaler.transform([sample])
+        
+        # Calculate feature importance for anomaly
+        feature_scores = {}
+        for feature_idx, feature_name in enumerate(feature_names):
+            # Create modified sample with feature at mean
+            modified_sample = scaled_sample.copy()
+            modified_sample[0][feature_idx] = 0  # Normalized mean
+            
+            # Compare anomaly scores
+            original_score = self.models['isolation_forest'].score_samples(scaled_sample)[0]
+            modified_score = self.models['isolation_forest'].score_samples(modified_sample)[0]
+            
+            feature_scores[feature_name] = abs(original_score - modified_score)
+        
+        # Sort features by importance
+        sorted_features = sorted(feature_scores.items(), 
+                               key=lambda x: x[1], reverse=True)
+        
+        return {
+            'sample_index': sample_index,
+            'feature_importance': dict(sorted_features),
+            'top_contributing_features': sorted_features[:3],
+            'anomaly_strength': abs(original_score),
+            'sample_values': sample.to_dict()
+        }
+\end{verbatim}
+
+\section{Predictive Analytics}
+
+\subsection{Time Series Forecasting}
+
+The system provides predictive capabilities for database performance and capacity planning:
+
+\begin{infobox}
+\textbf{Forecasting Capabilities:}
+\begin{itemize}
+    \item \textbf{Performance Prediction:} Query response time and throughput forecasting
+    \item \textbf{Capacity Planning:} Storage and memory usage predictions
+    \item \textbf{Load Forecasting:} Database connection and user activity predictions
+    \item \textbf{Maintenance Windows:} Optimal maintenance timing recommendations
+    \item \textbf{Resource Scaling:} Automated scaling recommendations based on predictions
+\end{itemize}
+\end{infobox}
+
+\subsection{Forecasting Implementation}
+
+\begin{verbatim}
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+import numpy as np
+from datetime import datetime, timedelta
+
+class PerformanceForecaster:
+    def __init__(self, forecast_horizon_days=7):
+        self.forecast_horizon_days = forecast_horizon_days
+        self.models = {
+            'linear': LinearRegression(),
+            'random_forest': RandomForestRegressor(
+                n_estimators=100,
+                random_state=42
+            )
+        }
+        self.feature_scaler = StandardScaler()
+        self.target_scaler = StandardScaler()
+        self.is_fitted = False
+    
+    def prepare_time_series_features(self, timestamps, values):
+        """
+        Create time-based features for forecasting
+        """
+        df = pd.DataFrame({
+            'timestamp': timestamps,
+            'value': values
+        })
+        df['timestamp'] = pd.to_datetime(df['timestamp'])
+        df = df.sort_values('timestamp')
+        
+        # Create time-based features
+        df['hour'] = df['timestamp'].dt.hour
+        df['day_of_week'] = df['timestamp'].dt.dayofweek
+        df['day_of_month'] = df['timestamp'].dt.day
+        df['month'] = df['timestamp'].dt.month
+        df['is_weekend'] = df['day_of_week'].isin([5, 6]).astype(int)
+        
+        # Create lag features
+        for lag in [1, 2, 3, 6, 12, 24]:  # Hours
+            df[f'lag_{lag}'] = df['value'].shift(lag)
+        
+        # Create rolling statistics
+        for window in [3, 6, 12, 24]:  # Hours
+            df[f'rolling_mean_{window}'] = df['value'].rolling(window).mean()
+            df[f'rolling_std_{window}'] = df['value'].rolling(window).std()
+        
+        # Drop rows with NaN values
+        df = df.dropna()
+        
+        return df
+    
+    def train(self, timestamps, values, metric_name='response_time'):
+        """
+        Train forecasting models on historical data
+        """
+        df = self.prepare_time_series_features(timestamps, values)
+        
+        # Prepare features and targets
+        feature_columns = [col for col in df.columns 
+                          if col not in ['timestamp', 'value']]
+        X = df[feature_columns]
+        y = df['value']
+        
+        # Scale features and targets
+        X_scaled = self.feature_scaler.fit_transform(X)
+        y_scaled = self.target_scaler.fit_transform(y.values.reshape(-1, 1)).ravel()
+        
+        # Split data for training and validation
+        split_idx = int(len(X_scaled) * 0.8)
+        X_train, X_val = X_scaled[:split_idx], X_scaled[split_idx:]
+        y_train, y_val = y_scaled[:split_idx], y_scaled[split_idx:]
+        
+        # Train models
+        training_results = {}
+        for name, model in self.models.items():
+            model.fit(X_train, y_train)
+            
+            # Validate model
+            y_pred = model.predict(X_val)
+            mae = mean_absolute_error(y_val, y_pred)
+            mse = mean_squared_error(y_val, y_pred)
+            
+            training_results[name] = {
+                'mae': mae,
+                'mse': mse,
+                'rmse': np.sqrt(mse)
+            }
+        
+        self.is_fitted = True
+        self.feature_columns = feature_columns
+        
+        return {
+            'metric_name': metric_name,
+            'training_samples': len(X_train),
+            'validation_samples': len(X_val),
+            'model_performance': training_results,
+            'best_model': min(training_results.keys(), 
+                            key=lambda x: training_results[x]['mae'])
+        }
+    
+    def forecast(self, current_timestamp, recent_values, steps=24):
+        """
+        Generate forecasts for specified time horizon
+        """
+        if not self.is_fitted:
+            raise ValueError("Model must be trained before forecasting")
+        
+        forecasts = {}
+        current_time = pd.to_datetime(current_timestamp)
+        
+        for model_name, model in self.models.items():
+            predictions = []
+            timestamps = []
+            
+            # Generate step-by-step forecasts
+            for step in range(steps):
+                forecast_time = current_time + timedelta(hours=step)
+                timestamps.append(forecast_time)
+                
+                # Create features for forecast time
+                features = self.create_forecast_features(
+                    forecast_time, recent_values, predictions
+                )
+                
+                # Scale features
+                features_scaled = self.feature_scaler.transform([features])
+                
+                # Make prediction
+                pred_scaled = model.predict(features_scaled)[0]
+                pred_original = self.target_scaler.inverse_transform([[pred_scaled]])[0][0]
+                
+                predictions.append(pred_original)
+            
+            forecasts[model_name] = {
+                'timestamps': timestamps,
+                'predictions': predictions
+            }
+        
+        return forecasts
+\end{verbatim}
+
+\section{Real-Time Processing Pipeline}
+
+\subsection{Stream Processing Architecture}
+
+The AI engine processes real-time data streams for immediate insights and alerts:
+
+\begin{figure}[H]
+\centering
+\texttt{[DIAGRAM: Real-time Processing Pipeline showing data ingestion, stream processing, model inference, and output generation]}
+\caption{Real-Time AI Processing Pipeline}
+\label{fig:realtime-pipeline}
+\end{figure>
+
+\subsection{Message Queue Consumer}
+
+The system consumes messages from RabbitMQ for real-time analysis:
+
+\begin{verbatim}
+import pika
+import json
+import threading
+from typing import Callable
+
+class LogConsumer:
+    def __init__(self, rabbitmq_url: str, queue_name: str):
+        self.rabbitmq_url = rabbitmq_url
+        self.queue_name = queue_name
+        self.connection = None
+        self.channel = None
+        self.topic_modeler = LDATopicModeler()
+        self.anomaly_detector = AnomalyDetector()
+        self.mistral_service = MistralChatService()
+        
+    def connect(self):
+        """
+        Establish connection to RabbitMQ
+        """
+        self.connection = pika.BlockingConnection(
+            pika.URLParameters(self.rabbitmq_url)
+        )
+        self.channel = self.connection.channel()
+        self.channel.queue_declare(queue=self.queue_name, durable=True)
+        
+    def process_log_message(self, ch, method, properties, body):
+        """
+        Process incoming log message
+        """
+        try:
+            message = json.loads(body)
+            log_entry = message.get('log_entry', '')
+            timestamp = message.get('timestamp', '')
+            source = message.get('source', '')
+            
+            # Extract features for anomaly detection
+            features = self.extract_log_features(log_entry)
+            
+            # Check for anomalies
+            if self.anomaly_detector.is_fitted:
+                anomaly_result = self.anomaly_detector.detect_anomalies(
+                    pd.DataFrame([features])
+                )
+                
+                if anomaly_result['anomaly_count'] > 0:
+                    self.handle_anomaly(log_entry, timestamp, source, features)
+            
+            # Update topic model if enough new data
+            self.update_topic_model(log_entry)
+            
+            # Acknowledge message
+            ch.basic_ack(delivery_tag=method.delivery_tag)
+            
+        except Exception as e:
+            logger.error(f"Error processing log message: {e}")
+            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+    
+    def extract_log_features(self, log_entry: str) -> Dict:
+        """
+        Extract numerical features from log entry
+        """
+        features = {}
+        
+        # Text-based features
+        features['log_length'] = len(log_entry)
+        features['word_count'] = len(log_entry.split())
+        features['error_keywords'] = sum(
+            1 for keyword in ['error', 'exception', 'failed', 'timeout']
+            if keyword.lower() in log_entry.lower()
+        )
+        
+        # Extract numerical values (response times, counts, etc.)
+        import re
+        numbers = re.findall(r'\d+\.?\d*', log_entry)
+        features['max_number'] = max([float(n) for n in numbers]) if numbers else 0
+        features['avg_number'] = np.mean([float(n) for n in numbers]) if numbers else 0
+        features['number_count'] = len(numbers)
+        
+        return features
+    
+    def handle_anomaly(self, log_entry: str, timestamp: str, 
+                      source: str, features: Dict):
+        """
+        Handle detected anomaly
+        """
+        # Generate explanation using Mistral
+        context = {
+            'log_entry': log_entry,
+            'features': features,
+            'source': source,
+            'timestamp': timestamp
+        }
+        
+        explanation = self.mistral_service.generate_response(
+            f"Explain this anomalous log entry: {log_entry[:200]}...",
+            context
+        )
+        
+        # Create alert
+        alert = {
+            'type': 'anomaly_detected',
+            'severity': 'high',
+            'timestamp': timestamp,
+            'source': source,
+            'log_entry': log_entry,
+            'features': features,
+            'explanation': explanation,
+            'action_required': True
+        }
+        
+        # Send alert to notification system
+        self.send_alert(alert)
+    
+    def start_consuming(self):
+        """
+        Start consuming messages from queue
+        """
+        if not self.connection:
+            self.connect()
+        
+        self.channel.basic_consume(
+            queue=self.queue_name,
+            on_message_callback=self.process_log_message
+        )
+        
+        logger.info(f"Starting to consume messages from {self.queue_name}")
+        self.channel.start_consuming()
+\end{verbatim}
+
+\section{API Integration Layer}
+
+\subsection{FastAPI Service Interface}
+
+The AI engine exposes REST APIs for integration with the backend services:
+
+\begin{successbox}
+\textbf{AI API Endpoints:}
+\begin{itemize}
+    \item \textbf{/api/topics/analyze:} Perform topic analysis on log data
+    \item \textbf{/api/anomalies/detect:} Detect anomalies in metric data
+    \item \textbf{/api/chat/query:} Natural language query interface
+    \item \textbf{/api/forecasts/generate:} Generate performance forecasts
+    \item \textbf{/api/insights/explain:} Generate explanations for data patterns
+\end{itemize}
+\end{successbox}
+
+\subsection{FastAPI Implementation}
+
+\begin{verbatim}
+from fastapi import FastAPI, HTTPException, BackgroundTasks
+from pydantic import BaseModel
+from typing import List, Dict, Optional
+import logging
+
+app = FastAPI(
+    title="AI Analytics Engine API",
+    description="Advanced analytics and AI capabilities for database management",
+    version="1.0.0"
+)
+
+class TopicAnalysisRequest(BaseModel):
+    texts: List[str]
+    num_topics: Optional[int] = 10
+    min_coherence: Optional[float] = 0.4
+
+class TopicAnalysisResponse(BaseModel):
+    topics: List[Dict]
+    coherence_score: float
+    processing_time: float
+
+@app.post("/api/topics/analyze", response_model=TopicAnalysisResponse)
+async def analyze_topics(request: TopicAnalysisRequest):
+    """
+    Perform LDA topic analysis on provided texts
+    """
+    try:
+        start_time = time.time()
+        
+        modeler = LDATopicModeler(num_topics=request.num_topics)
+        result = modeler.train_model(request.texts)
+        topics = modeler.get_topics()
+        
+        processing_time = time.time() - start_time
+        
+        if result['coherence_score'] < request.min_coherence:
+            logger.warning(f"Low coherence score: {result['coherence_score']}")
+        
+        return TopicAnalysisResponse(
+            topics=topics,
+            coherence_score=result['coherence_score'],
+            processing_time=processing_time
+        )
+        
+    except Exception as e:
+        logger.error(f"Topic analysis failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/chat/query")
+async def chat_query(query: str, context: Optional[Dict] = None):
+    """
+    Process natural language query using Mistral
+    """
+    try:
+        chat_service = MistralChatService()
+        
+        if not chat_service.initialize_model():
+            raise HTTPException(
+                status_code=503, 
+                detail="AI model not available"
+            )
+        
+        response = chat_service.generate_response(query, context)
+        
+        return {
+            "query": query,
+            "response": response,
+            "timestamp": datetime.now().isoformat(),
+            "model": "mistral:7b"
+        }
+        
+    except Exception as e:
+        logger.error(f"Chat query failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/health")
+async def health_check():
+    """
+    Health check endpoint
+    """
+    return {
+        "status": "healthy",
+        "timestamp": datetime.now().isoformat(),
+        "services": {
+            "topic_modeling": "available",
+            "anomaly_detection": "available",
+            "mistral_chat": "available",
+            "forecasting": "available"
+        }
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=5001)
+\end{verbatim}
+
+This comprehensive AI analytics engine provides the intelligent capabilities that transform the Dynamic Database Connector from a traditional management tool into an intelligent, predictive system. The following chapters will explore how these AI capabilities integrate with the broader system architecture and user experience.

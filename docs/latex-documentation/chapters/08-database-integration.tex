@@ -1,0 +1,598 @@
+\chapter{Database Integration}
+\label{ch:database-integration}
+
+\section{Multi-Database Connectivity Framework}
+
+The Dynamic Database Connector provides comprehensive support for connecting to and managing multiple database platforms simultaneously. This chapter explores the architecture, implementation, and capabilities of the database integration layer.
+
+\subsection{Supported Database Platforms}
+
+The system supports a wide range of database platforms with varying levels of feature completeness:
+
+\begin{table}[H]
+\centering
+\caption{Database Platform Support Matrix}
+\label{tab:database-support-matrix}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Database Platform} & \textbf{Connection} & \textbf{Monitoring} & \textbf{Analytics} & \textbf{Management} \\
+\midrule
+Microsoft SQL Server & \checkmark & \checkmark & \checkmark & \checkmark \\
+MySQL & \checkmark & \checkmark & \checkmark & \checkmark \\
+PostgreSQL & \checkmark & \checkmark & \checkmark & \checkmark \\
+Oracle Database & \checkmark & \checkmark & \checkmark & \textbullet \\
+MariaDB & \checkmark & \checkmark & \textbullet & \textbullet \\
+SQLite & \checkmark & \textbullet & \textbullet & \textbullet \\
+MongoDB & \textbullet & \textbullet & \textbullet & - \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Legend: \checkmark = Full Support, \textbullet = Partial Support, - = Not Supported}
+
+\subsection{Connection Architecture}
+
+The database connection framework employs a layered architecture with abstraction and pooling:
+
+\begin{figure}[H]
+\centering
+\texttt{[DIAGRAM: Database Connection Architecture showing Connection Factory, Pool Management, and Driver Abstraction]}
+\caption{Database Connection Architecture}
+\label{fig:connection-architecture}
+\end{figure}
+
+\begin{infobox}
+\textbf{Connection Framework Features:}
+\begin{itemize}
+    \item \textbf{Unified Interface:} Common API across all database platforms
+    \item \textbf{Connection Pooling:} HikariCP for high-performance connection management
+    \item \textbf{Failover Support:} Automatic failover and retry mechanisms
+    \item \textbf{Load Balancing:} Read/write splitting and connection load balancing
+    \item \textbf{Security Integration:} SSL/TLS encryption and credential management
+    \item \textbf{Health Monitoring:} Real-time connection health and performance tracking
+\end{itemize}
+\end{infobox}
+
+\section{Connection Management}
+
+\subsection{Dynamic Connection Configuration}
+
+The system supports runtime database configuration without requiring service restarts:
+
+\texttt{[SCREENSHOT: Database connection configuration interface showing connection wizard and test functionality]}
+
+\begin{verbatim}
+@Entity
+@Table(name = "database_connections")
+public class DatabaseConnection {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    @Column(nullable = false, unique = true)
+    private String name;
+    
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private DatabaseType type;
+    
+    @Embedded
+    private ConnectionParameters parameters;
+    
+    @Embedded
+    private PoolConfiguration poolConfig;
+    
+    @Column(nullable = false)
+    private Boolean active = true;
+    
+    @Column
+    private LocalDateTime lastHealthCheck;
+    
+    @Enumerated(EnumType.STRING)
+    private HealthStatus healthStatus;
+    
+    // Connection-specific configurations
+    @ElementCollection
+    @CollectionTable(name = "connection_properties")
+    private Map<String, String> additionalProperties;
+}
+
+@Embeddable
+public class ConnectionParameters {
+    @Column(nullable = false)
+    private String host;
+    
+    @Column(nullable = false)
+    private Integer port;
+    
+    @Column(name = "database_name", nullable = false)
+    private String databaseName;
+    
+    @Column(nullable = false)
+    private String username;
+    
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(nullable = false)
+    private String password;
+    
+    @Column
+    private String schema;
+    
+    @Column
+    private Boolean useSSL = true;
+}
+\end{verbatim}
+
+\subsection{Connection Pool Management}
+
+Advanced connection pooling ensures optimal resource utilization and performance:
+
+\begin{table}[H]
+\centering
+\caption{Connection Pool Configuration Parameters}
+\label{tab:pool-config}
+\begin{tabular}{@{}lllr@{}}
+\toprule
+\textbf{Parameter} & \textbf{Default} & \textbf{Range} & \textbf{Impact} \\
+\midrule
+Maximum Pool Size & 10 & 1-100 & Memory usage, concurrency \\
+Minimum Idle & 2 & 0-50 & Connection availability \\
+Connection Timeout & 30s & 1s-300s & Response time \\
+Idle Timeout & 600s & 60s-3600s & Resource cleanup \\
+Max Lifetime & 1800s & 300s-7200s & Connection refresh \\
+Leak Detection Threshold & 60s & 10s-300s & Memory leak prevention \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Database Health Monitoring}
+
+\subsection{Real-Time Health Checking}
+
+The system continuously monitors database health across multiple dimensions:
+
+\begin{successbox}
+\textbf{Health Monitoring Metrics:}
+\begin{itemize}
+    \item \textbf{Connection Status:} Active/inactive connection state
+    \item \textbf{Response Time:} Query execution and response latency
+    \item \textbf{Throughput:} Queries per second and transaction volume
+    \item \textbf{Resource Usage:} CPU, memory, and storage utilization
+    \item \textbf{Error Rates:} Connection failures and query errors
+    \item \textbf{Lock Status:} Database locks and blocking queries
+\end{itemize}
+\end{successbox}
+
+\subsection{Health Check Implementation}
+
+\begin{verbatim}
+@Service
+@Transactional
+public class DatabaseHealthService {
+    
+    @Autowired
+    private DatabaseConnectionRepository connectionRepository;
+    
+    @Autowired
+    private ConnectionPoolManager poolManager;
+    
+    @Scheduled(fixedRate = 30000) // Every 30 seconds
+    public void performHealthChecks() {
+        List<DatabaseConnection> connections = 
+            connectionRepository.findByActiveTrue();
+        
+        for (DatabaseConnection connection : connections) {
+            try {
+                HealthCheckResult result = checkConnectionHealth(connection);
+                updateHealthStatus(connection, result);
+                
+                if (result.isUnhealthy()) {
+                    handleUnhealthyConnection(connection, result);
+                }
+                
+            } catch (Exception e) {
+                logger.error("Health check failed for connection: {}", 
+                           connection.getName(), e);
+                markConnectionUnhealthy(connection, e.getMessage());
+            }
+        }
+    }
+    
+    private HealthCheckResult checkConnectionHealth(DatabaseConnection connection) {
+        HealthCheckResult result = new HealthCheckResult();
+        Instant startTime = Instant.now();
+        
+        try (Connection conn = poolManager.getConnection(connection.getId())) {
+            // Test basic connectivity
+            result.setConnectable(true);
+            
+            // Measure response time
+            String testQuery = getTestQuery(connection.getType());
+            try (Statement stmt = conn.createStatement()) {
+                ResultSet rs = stmt.executeQuery(testQuery);
+                rs.next(); // Ensure query execution
+            }
+            
+            Duration responseTime = Duration.between(startTime, Instant.now());
+            result.setResponseTime(responseTime);
+            
+            // Check resource usage
+            DatabaseMetrics metrics = collectMetrics(conn, connection.getType());
+            result.setMetrics(metrics);
+            
+            // Evaluate overall health
+            result.setHealthy(evaluateHealthStatus(result));
+            
+        } catch (SQLException e) {
+            result.setConnectable(false);
+            result.setHealthy(false);
+            result.setErrorMessage(e.getMessage());
+        }
+        
+        return result;
+    }
+    
+    private DatabaseMetrics collectMetrics(Connection conn, DatabaseType type) {
+        DatabaseMetrics metrics = new DatabaseMetrics();
+        
+        try {
+            switch (type) {
+                case SQL_SERVER:
+                    collectSqlServerMetrics(conn, metrics);
+                    break;
+                case MYSQL:
+                    collectMySqlMetrics(conn, metrics);
+                    break;
+                case POSTGRESQL:
+                    collectPostgreSqlMetrics(conn, metrics);
+                    break;
+                default:
+                    collectGenericMetrics(conn, metrics);
+            }
+        } catch (SQLException e) {
+            logger.warn("Failed to collect metrics for {}: {}", type, e.getMessage());
+        }
+        
+        return metrics;
+    }
+}
+\end{verbatim}
+
+\section{Query Execution Framework}
+
+\subsection{Unified Query Interface}
+
+The system provides a unified interface for executing queries across different database platforms:
+
+\texttt{[SCREENSHOT: Query execution interface showing SQL editor, results grid, and execution statistics]}
+
+\begin{verbatim}
+@Service
+public class QueryExecutionService {
+    
+    @Autowired
+    private ConnectionPoolManager poolManager;
+    
+    @Autowired
+    private QueryValidator validator;
+    
+    @Autowired
+    private QueryOptimizer optimizer;
+    
+    public QueryResult executeQuery(Long connectionId, String sql, 
+                                  QueryOptions options) {
+        
+        // Validate query
+        ValidationResult validation = validator.validate(sql, options);
+        if (!validation.isValid()) {
+            throw new InvalidQueryException(validation.getErrors());
+        }
+        
+        // Get connection
+        DatabaseConnection connection = getConnection(connectionId);
+        
+        // Optimize query if enabled
+        if (options.isOptimizationEnabled()) {
+            sql = optimizer.optimize(sql, connection.getType());
+        }
+        
+        QueryResult result = new QueryResult();
+        Instant startTime = Instant.now();
+        
+        try (Connection conn = poolManager.getConnection(connectionId);
+             PreparedStatement stmt = prepareStatement(conn, sql, options)) {
+            
+            // Set query timeout
+            stmt.setQueryTimeout(options.getTimeoutSeconds());
+            
+            // Execute query
+            boolean hasResultSet = stmt.execute();
+            
+            if (hasResultSet) {
+                // Handle SELECT queries
+                try (ResultSet rs = stmt.getResultSet()) {
+                    result = processResultSet(rs, options);
+                }
+            } else {
+                // Handle DML queries
+                int updateCount = stmt.getUpdateCount();
+                result.setUpdateCount(updateCount);
+                result.setType(QueryType.DML);
+            }
+            
+            // Calculate execution time
+            Duration executionTime = Duration.between(startTime, Instant.now());
+            result.setExecutionTime(executionTime);
+            
+            // Log query execution
+            logQueryExecution(connectionId, sql, result);
+            
+        } catch (SQLException e) {
+            result.setError(e.getMessage());
+            result.setSqlState(e.getSQLState());
+            result.setErrorCode(e.getErrorCode());
+            
+            logger.error("Query execution failed: {}", e.getMessage());
+        }
+        
+        return result;
+    }
+    
+    private QueryResult processResultSet(ResultSet rs, QueryOptions options) 
+            throws SQLException {
+        QueryResult result = new QueryResult();
+        result.setType(QueryType.SELECT);
+        
+        // Get column metadata
+        ResultSetMetaData metadata = rs.getMetaData();
+        int columnCount = metadata.getColumnCount();
+        
+        List<ColumnInfo> columns = new ArrayList<>();
+        for (int i = 1; i <= columnCount; i++) {
+            ColumnInfo column = new ColumnInfo();
+            column.setName(metadata.getColumnName(i));
+            column.setType(metadata.getColumnTypeName(i));
+            column.setDisplaySize(metadata.getColumnDisplaySize(i));
+            column.setNullable(metadata.isNullable(i) == ResultSetMetaData.columnNullable);
+            columns.add(column);
+        }
+        result.setColumns(columns);
+        
+        // Process rows with limit
+        List<Object[]> rows = new ArrayList<>();
+        int maxRows = options.getMaxRows();
+        int rowCount = 0;
+        
+        while (rs.next() && rowCount < maxRows) {
+            Object[] row = new Object[columnCount];
+            for (int i = 1; i <= columnCount; i++) {
+                row[i-1] = rs.getObject(i);
+            }
+            rows.add(row);
+            rowCount++;
+        }
+        
+        result.setRows(rows);
+        result.setRowCount(rowCount);
+        result.setTruncated(rs.next()); // Check if more rows available
+        
+        return result;
+    }
+}
+\end{verbatim}
+
+\section{Database Schema Discovery}
+
+\subsection{Metadata Extraction}
+
+The system automatically discovers and catalogs database schemas for documentation and analysis:
+
+\begin{warningbox}
+\textbf{Schema Discovery Features:}
+\begin{itemize}
+    \item \textbf{Table Discovery:} Automatic identification of tables and views
+    \item \textbf{Column Analysis:} Data types, constraints, and relationships
+    \item \textbf{Index Information:} Primary keys, foreign keys, and indexes
+    \item \textbf{Relationship Mapping:} Foreign key relationships and dependencies
+    \item \textbf{Statistics Collection:} Row counts, data distribution, and cardinality
+    \item \textbf{Documentation Generation:} Automatic schema documentation
+\end{itemize}
+\end{warningbox}
+
+\subsection{Schema Discovery Implementation}
+
+\begin{verbatim}
+@Service
+public class SchemaDiscoveryService {
+    
+    @Autowired
+    private ConnectionPoolManager poolManager;
+    
+    public DatabaseSchema discoverSchema(Long connectionId) {
+        DatabaseConnection connection = getConnection(connectionId);
+        DatabaseSchema schema = new DatabaseSchema();
+        
+        try (Connection conn = poolManager.getConnection(connectionId)) {
+            DatabaseMetaData metadata = conn.getMetaData();
+            
+            // Discover tables
+            List<TableInfo> tables = discoverTables(metadata, connection);
+            schema.setTables(tables);
+            
+            // Discover relationships
+            Map<String, List<ForeignKeyInfo>> relationships = 
+                discoverRelationships(metadata, tables);
+            schema.setRelationships(relationships);
+            
+            // Collect statistics
+            Map<String, TableStatistics> statistics = 
+                collectTableStatistics(conn, tables);
+            schema.setStatistics(statistics);
+            
+            schema.setDiscoveryTimestamp(LocalDateTime.now());
+            schema.setConnectionId(connectionId);
+            
+        } catch (SQLException e) {
+            throw new SchemaDiscoveryException(
+                "Failed to discover schema for connection: " + connectionId, e);
+        }
+        
+        return schema;
+    }
+    
+    private List<TableInfo> discoverTables(DatabaseMetaData metadata, 
+                                         DatabaseConnection connection) 
+            throws SQLException {
+        List<TableInfo> tables = new ArrayList<>();
+        
+        String catalog = connection.getParameters().getDatabaseName();
+        String schema = connection.getParameters().getSchema();
+        
+        try (ResultSet rs = metadata.getTables(catalog, schema, null, 
+                                             new String[]{"TABLE", "VIEW"})) {
+            while (rs.next()) {
+                TableInfo table = new TableInfo();
+                table.setName(rs.getString("TABLE_NAME"));
+                table.setType(rs.getString("TABLE_TYPE"));
+                table.setSchema(rs.getString("TABLE_SCHEM"));
+                table.setCatalog(rs.getString("TABLE_CAT"));
+                table.setRemarks(rs.getString("REMARKS"));
+                
+                // Discover columns for this table
+                List<ColumnInfo> columns = discoverColumns(metadata, table);
+                table.setColumns(columns);
+                
+                // Discover indexes
+                List<IndexInfo> indexes = discoverIndexes(metadata, table);
+                table.setIndexes(indexes);
+                
+                tables.add(table);
+            }
+        }
+        
+        return tables;
+    }
+    
+    private List<ColumnInfo> discoverColumns(DatabaseMetaData metadata, 
+                                           TableInfo table) throws SQLException {
+        List<ColumnInfo> columns = new ArrayList<>();
+        
+        try (ResultSet rs = metadata.getColumns(table.getCatalog(), 
+                                               table.getSchema(), 
+                                               table.getName(), null)) {
+            while (rs.next()) {
+                ColumnInfo column = new ColumnInfo();
+                column.setName(rs.getString("COLUMN_NAME"));
+                column.setDataType(rs.getInt("DATA_TYPE"));
+                column.setTypeName(rs.getString("TYPE_NAME"));
+                column.setColumnSize(rs.getInt("COLUMN_SIZE"));
+                column.setDecimalDigits(rs.getInt("DECIMAL_DIGITS"));
+                column.setNullable(rs.getInt("NULLABLE") == DatabaseMetaData.columnNullable);
+                column.setAutoIncrement("YES".equals(rs.getString("IS_AUTOINCREMENT")));
+                column.setDefaultValue(rs.getString("COLUMN_DEF"));
+                column.setRemarks(rs.getString("REMARKS"));
+                column.setOrdinalPosition(rs.getInt("ORDINAL_POSITION"));
+                
+                columns.add(column);
+            }
+        }
+        
+        return columns;
+    }
+}
+\end{verbatim}
+
+\section{Data Transfer and Synchronization}
+
+\subsection{Cross-Database Data Transfer}
+
+The system supports data transfer between different database platforms:
+
+\begin{infobox}
+\textbf{Data Transfer Capabilities:}
+\begin{itemize}
+    \item \textbf{Schema Migration:} DDL generation and cross-platform schema conversion
+    \item \textbf{Data Migration:} Bulk data transfer with transformation support
+    \item \textbf{Incremental Sync:} Change data capture and incremental updates
+    \item \textbf{Conflict Resolution:} Automatic and manual conflict resolution strategies
+    \item \textbf{Progress Monitoring:} Real-time transfer progress and status updates
+    \item \textbf{Rollback Support:} Transaction rollback and recovery capabilities
+\end{itemize}
+\end{infobox}
+
+\texttt{[SCREENSHOT: Data transfer interface showing source/target selection, mapping configuration, and progress monitoring]}
+
+\section{Performance Optimization}
+
+\subsection{Query Performance Analysis}
+
+The system provides comprehensive query performance analysis and optimization recommendations:
+
+\begin{table}[H]
+\centering
+\caption{Query Performance Metrics}
+\label{tab:query-performance}
+\begin{tabular}{@{}llp{6cm}@{}}
+\toprule
+\textbf{Metric} & \textbf{Threshold} & \textbf{Optimization Recommendation} \\
+\midrule
+Execution Time & > 5 seconds & Index analysis, query rewriting, statistics update \\
+Rows Examined & > 100k rows & Index creation, query optimization, partitioning \\
+Memory Usage & > 100MB & Query optimization, result set limiting, caching \\
+Lock Wait Time & > 1 second & Query scheduling, index optimization, deadlock analysis \\
+CPU Usage & > 80\% & Query optimization, resource allocation, scaling \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Automatic Query Optimization}
+
+\begin{verbatim}
+@Service
+public class QueryOptimizer {
+    
+    public String optimize(String sql, DatabaseType dbType) {
+        QueryAnalysis analysis = parseQuery(sql);
+        
+        // Apply database-specific optimizations
+        List<OptimizationRule> rules = getOptimizationRules(dbType);
+        
+        String optimizedSql = sql;
+        for (OptimizationRule rule : rules) {
+            if (rule.isApplicable(analysis)) {
+                optimizedSql = rule.apply(optimizedSql, analysis);
+            }
+        }
+        
+        return optimizedSql;
+    }
+    
+    private List<OptimizationRule> getOptimizationRules(DatabaseType dbType) {
+        List<OptimizationRule> rules = new ArrayList<>();
+        
+        // Common optimizations
+        rules.add(new SelectListOptimization());
+        rules.add(new WhereClauseOptimization());
+        rules.add(new JoinOrderOptimization());
+        rules.add(new SubqueryOptimization());
+        
+        // Database-specific optimizations
+        switch (dbType) {
+            case SQL_SERVER:
+                rules.add(new SqlServerHintOptimization());
+                break;
+            case MYSQL:
+                rules.add(new MySqlIndexHintOptimization());
+                break;
+            case POSTGRESQL:
+                rules.add(new PostgreSqlCteOptimization());
+                break;
+        }
+        
+        return rules;
+    }
+}
+\end{verbatim}
+
+This comprehensive database integration framework provides the foundation for unified database management across multiple platforms. The following chapters will explore the security framework and deployment strategies that ensure safe and reliable operation of these database connections.
