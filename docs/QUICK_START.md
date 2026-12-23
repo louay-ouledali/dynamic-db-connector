@@ -84,7 +84,7 @@ services:
   - frontend        # Angular UI
   - model-api       # AI Analysis
   - log-consumer    # Log processing
-  - ollama         # Mistral 7B LLM
+  - ollama         # Runs the LLM
 ```
 
 ### 🛠️ **Step 3: First-Time Setup**
@@ -138,7 +138,7 @@ curl http://localhost:5001/health
 // AI Engine health response
 {
   "status": "healthy",
-  "mistral_model": "available",
+  "llm": "available",
   "lda_engine": "ready",
   "database_connection": "connected"
 }
@@ -181,7 +181,7 @@ curl http://localhost:5001/health
 2. Upload sample log data or wait for auto-generated logs
 3. Watch the AI-powered analysis in action:
    - 📊 Topic modeling results
-   - 🤖 Mistral 7B insights
+   - 🤖 LLM insights
    - 🚨 Anomaly detection alerts
 
 ### 🔍 **Step 4: Monitor System Health**
@@ -226,11 +226,11 @@ docker-compose up -d sqlserver
 #### 🤖 **AI Engine Issues**
 
 ```bash
-# Check Mistral model download
+# Check the model download
 docker-compose logs ollama
 
-# Manually pull Mistral model
-docker-compose exec ollama ollama pull mistral:7b
+# Manually pull the model set in OLLAMA_MODEL
+docker-compose exec ollama ollama pull YOUR_MODEL
 
 # Restart AI services
 docker-compose restart model-api ollama

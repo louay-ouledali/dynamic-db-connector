@@ -34,7 +34,7 @@ graph TB
     subgraph "🤖 AI Processing Layer"
         E[Python Log Consumer]
         E1[LDA Topic Modeling]
-        E2[Mistral 7B Integration]
+        E2[LLM Integration with Ollama]
         E3[Anomaly Detection]
     end
     
@@ -178,7 +178,7 @@ graph TB
     end
     
     subgraph "🤖 AI Enhancement"
-        D --> E[Mistral 7B LLM]
+        D --> E[LLM on Ollama]
         E --> F[Context Understanding]
         F --> G[Human-readable Insights]
     end
@@ -201,7 +201,7 @@ graph TB
 1. **📥 Data Ingestion**: Raw logs from multiple sources
 2. **🧹 Preprocessing**: Text cleaning, tokenization, normalization
 3. **📊 Topic Modeling**: LDA with coherence optimization
-4. **🤖 AI Enhancement**: Mistral 7B contextual analysis
+4. **🤖 AI Enhancement**: LLM contextual analysis
 5. **💡 Insight Generation**: Human-readable explanations
 6. **🚨 Alert Processing**: Automated threshold-based alerts
 7. **📊 Visualization**: Real-time dashboard updates
@@ -303,7 +303,7 @@ graph TB
 | **Angular** | Type-safe, Material Design, PWA support | React, Vue.js |
 | **RabbitMQ** | Reliability, clustering, management UI | Apache Kafka, Redis |
 | **SQL Server** | Enterprise features, integration | PostgreSQL, MongoDB |
-| **Mistral 7B** | Local deployment, privacy, performance | GPT-4, Claude |
+| **Ollama** | Local deployment, privacy, performance | Cloud LLM APIs |
 | **Docker** | Consistency, deployment simplicity | Kubernetes native |
 
 ### 🎯 **Design Principles**

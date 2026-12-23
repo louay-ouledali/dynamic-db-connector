@@ -1,7 +1,7 @@
-# Mistral Model Initialization Script
+# Model Initialization Script
 
 ## Purpose
-The `init_mistral.sh` script automates the initialization of the Mistral 7B model for use with the enhanced model API. It ensures the Ollama service is ready and downloads the required AI model.
+The `init_mistral.sh` script automates the initialization of the default LLM for use with the enhanced model API. It ensures the Ollama service is ready and downloads the required AI model.
 
 ## Usage
 
@@ -22,7 +22,7 @@ docker exec mistral-ai /tmp/init_mistral.sh
 
 ### Option 3: Manual Model Pull (Alternative)
 ```bash
-# Direct API call to pull Mistral 7B
+# Direct API call to pull the model
 curl -X POST http://localhost:11434/api/pull \
      -H "Content-Type: application/json" \
      -d '{"name": "mistral:7b"}'
@@ -32,8 +32,8 @@ curl -X POST http://localhost:11434/api/pull \
 
 1. **Service Check**: Waits for Ollama service to be ready (5-minute timeout)
 2. **Space Check**: Verifies sufficient disk space (~4GB required)
-3. **Model Check**: Checks if Mistral 7B is already available
-4. **Model Download**: Downloads Mistral 7B if not present (10-30 minutes)
+3. **Model Check**: Checks if the model is already available
+4. **Model Download**: Downloads the model if not present (10-30 minutes)
 5. **Verification**: Confirms model is accessible after download
 
 ## Prerequisites
@@ -73,5 +73,5 @@ The script uses these default values:
 
 - The script is idempotent - safe to run multiple times
 - Model download is a one-time operation per deployment
-- Mistral 7B model is approximately 4GB in size
+- The default model is approximately 4GB in size
 - Download time varies based on internet speed (typically 10-30 minutes)

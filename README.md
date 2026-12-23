@@ -3,7 +3,7 @@
 Short, pragmatic data ops stack with:
 - Spring Boot backend (JWT, SQL Server, RabbitMQ, Redis)
 - Angular frontend (served by Nginx)
-- Python model API (LDA + Mistral/Ollama)
+- Python model API (LDA + LLM through Ollama)
 - Log consumer (RabbitMQ -> SQL Server)
 
 ## Quick start
@@ -32,7 +32,7 @@ docker compose -f docker-compose.enhanced.yaml --profile caching up -d
 - sqlserver: localhost,11433 (sa / DB password in .env)
 - adminer: http://localhost:8081
 - redis: localhost:6379 (enhanced compose can require password)
-- ollama (mistral): http://localhost:11434
+- ollama (LLM): http://localhost:11434
 
 ## Env (.env examples)
 Create a `.env` at repo root to override sensible defaults.
@@ -64,13 +64,14 @@ MYSQL_MOUNT_PATH=C:/xampp
 POSTGRES_MOUNT_PATH=C:/temp/postgresql_logs
 
 # Model API
-OLLAMA_MODEL=mistral:7b
+# Enhanced compose: any Ollama model you like. Leave it commented out to use the default.
+# OLLAMA_MODEL=name:size
 CHAT_MAX_TOKENS=250
 ```
 
 ## Common flows
 - Login to UI, manage DB connections, run read-only SQL preview, generate DDL, transfer data.
-- Error management: view aggregated logs; model-api can analyze ERROR logs with LDA; chat with Mistral.
+- Error management: view aggregated logs; model-api can analyze ERROR logs with LDA; chat with the LLM.
 
 ## Build notes
 - backend: `dynamic-db-connector/Dockerfile` (Maven build, Java 21, Spring Boot jar)
@@ -80,10 +81,10 @@ CHAT_MAX_TOKENS=250
 
 ## Healthchecks (enhanced compose)
 - backend: `/actuator/health`
-- rabbitmq/redis/sqlserver/mistral: simple ping endpoints
+- rabbitmq/redis/sqlserver/ollama: simple ping endpoints
 
 ## Troubleshooting
-- First Mistral request downloads model; initial call may be slow.
+- The first LLM request downloads the model; initial call may be slow.
 - On Windows, ensure mounted log paths exist (see .env paths above).
 - If ports are taken, override in `.env`.
 

@@ -127,7 +127,7 @@ RABBITMQ_USER=produser
 RABBITMQ_PASS=YourRabbitMQPassword123!
 
 # AI Configuration
-MISTRAL_MODEL=mistral:7b
+OLLAMA_MODEL=YOUR_MODEL
 AI_PROCESSING_THREADS=4
 
 # Monitoring

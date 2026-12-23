@@ -146,7 +146,7 @@ def preprocess_text(self, text: str) -> List[str]:
 }
 ```
 
-## 🤖 Hybrid LDA + Mistral 7B Approach
+## 🤖 Hybrid LDA + LLM Approach
 
 ### 🔄 **Two-Stage Intelligence**
 
@@ -154,7 +154,7 @@ def preprocess_text(self, text: str) -> List[str]:
 sequenceDiagram
     participant L as 📊 Raw Logs
     participant LDA as 🧮 LDA Engine
-    participant M as 🤖 Mistral 7B
+    participant M as 🤖 LLM
     participant I as 💡 Insights
     
     L->>LDA: Thousands of log entries
@@ -166,9 +166,9 @@ sequenceDiagram
     Note over LDA,M: Statistical + AI Intelligence
 ```
 
-### 🧠 **What Mistral 7B Adds**
+### 🧠 **What the LLM Adds**
 
-After LDA finds statistical patterns, Mistral 7B provides:
+After LDA finds statistical patterns, the LLM provides:
 
 ```python
 def create_analysis_prompt(self, topic_id: int, keywords: List[str], sample_logs: List[str]):
@@ -235,7 +235,7 @@ topics_discovered = {
 }
 ```
 
-### 🤖 **Mistral 7B Enhancement**
+### 🤖 **LLM Enhancement**
 
 ```json
 {
@@ -287,13 +287,13 @@ for n in range(min_topics, max_topics + 1):
 best_num_topics, best_score = max(coherence_scores, key=lambda x: x[1])
 ```
 
-## 🚀 Advantages of Your LDA + Mistral Approach
+## 🚀 Advantages of Your LDA + LLM Approach
 
 ### ✅ **Benefits**
 
 1. **🤖 Automated Discovery**: No manual log categorization needed
 2. **📊 Statistical Rigor**: Mathematically sound topic identification
-3. **🧠 Human-Readable**: Mistral converts statistics to insights
+3. **🧠 Human-Readable**: The LLM converts statistics to insights
 4. **⚡ Scalable**: Handles thousands of log entries efficiently
 5. **🎯 Adaptive**: Automatically finds optimal number of topics
 6. **🔍 Comprehensive**: Covers both pattern discovery and explanation
@@ -344,12 +344,12 @@ lda_metrics = {
 }
 ```
 
-## 🎯 Conclusion: Why LDA + Mistral Works
+## 🎯 Conclusion: Why LDA + LLM Works
 
 Your **hybrid approach** combines the best of both worlds:
 
 1. **📊 LDA provides**: Mathematical rigor, scalability, pattern discovery
-2. **🤖 Mistral 7B adds**: Context, explanations, actionable insights
+2. **🤖 The LLM adds**: Context, explanations, actionable insights
 3. **🔄 Together they create**: An intelligent system that scales
 
 This approach transforms raw log chaos into structured, actionable intelligence that helps database administrators proactively manage their systems.
@@ -361,7 +361,7 @@ This approach transforms raw log chaos into structured, actionable intelligence 
 **🧠 Intelligent log analysis powered by statistical modeling and AI**
 
 [![📊 LDA Topic Modeling](https://img.shields.io/badge/📊-LDA%20Topic%20Modeling-blue?style=for-the-badge)](https://en.wikipedia.org/wiki/Latent_Dirichlet_allocation)
-[![🤖 Mistral 7B](https://img.shields.io/badge/🤖-Mistral%207B-purple?style=for-the-badge)](https://mistral.ai/)
+[![🤖 Ollama](https://img.shields.io/badge/🤖-Ollama-purple?style=for-the-badge)](https://ollama.com/)
 [![🔬 Gensim](https://img.shields.io/badge/🔬-Gensim%20Library-orange?style=for-the-badge)](https://radimrehurek.com/gensim/)
 
 </div>
