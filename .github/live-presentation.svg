@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 60" width="380" height="60" role="img" aria-label="Watch the live presentation">
+  <rect width="380" height="60" rx="10" fill="#1f61ff"/>
+  <path d="M34 19.5v21a1.6 1.6 0 0 0 2.4 1.4l17.6-10.5a1.6 1.6 0 0 0 0-2.8L36.4 18.1A1.6 1.6 0 0 0 34 19.5z" fill="#ffffff"/>
+  <text x="70" y="37.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="21" font-weight="600" fill="#ffffff" textLength="280" lengthAdjust="spacingAndGlyphs">Watch the live presentation</text>
+</svg>

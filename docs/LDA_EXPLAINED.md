@@ -60,7 +60,7 @@ Topic "Database Errors":
 ### 📊 **Step-by-Step Process**
 
 ```python
-# Your LDA pipeline in enhanced_model_api.py
+# Your LDA pipeline in enhanced_model_api_fixed.py
 
 def perform_lda_analysis(self, texts: List[str], min_topics: int = 2, max_topics: int = 10):
     # 1️⃣ PREPROCESSING
@@ -72,7 +72,7 @@ def perform_lda_analysis(self, texts: List[str], min_topics: int = 2, max_topics
     
     # 3️⃣ DICTIONARY CREATION
     dictionary = corpora.Dictionary(texts_bigrams)
-    dictionary.filter_extremes(no_below=2, no_above=0.5)
+    dictionary.filter_extremes(no_below=2, no_above=0.8)
     
     # 4️⃣ CORPUS CREATION (Bag of Words)
     corpus = [dictionary.doc2bow(t) for t in texts_bigrams]
@@ -80,7 +80,7 @@ def perform_lda_analysis(self, texts: List[str], min_topics: int = 2, max_topics
     # 5️⃣ OPTIMAL TOPIC NUMBER FINDING
     for n in range(min_topics, upper_bound):
         model = LdaModel(corpus=corpus, id2word=dictionary, 
-                        num_topics=n, random_state=42, passes=10)
+                        num_topics=n, random_state=42, passes=2)
         coherence_score = CoherenceModel(model=model, texts=texts_bigrams, 
                                        dictionary=dictionary, coherence='c_v')
     
@@ -170,25 +170,16 @@ sequenceDiagram
 
 After LDA finds statistical patterns, the LLM provides:
 
-```python
-def create_analysis_prompt(self, topic_id: int, keywords: List[str], sample_logs: List[str]):
-    return f"""You are a senior database administrator analyzing error log patterns.
+```
+Keywords: connection, timeout, pool, failed, jdbc
+Sample error: Connection timeout after 30 seconds...
 
-TOPIC {topic_id} ANALYSIS REQUEST:
-Statistical Keywords: {keywords_str}
-Sample Error Logs: {logs_str}
-
-Please provide analysis in JSON format:
-{{
-    "title": "Connection Pool Exhaustion",
-    "summary": "Database connection pool is reaching capacity limits",
-    "root_cause": "High concurrent user load exceeding pool configuration",
-    "severity": "Critical",
-    "affected_components": ["HikariCP", "Database Layer"],
-    "business_impact": "User login failures and transaction delays",
-    "immediate_actions": ["Increase pool size", "Check for connection leaks"],
-    "prevention_steps": ["Implement connection monitoring", "Add pool metrics"]
-}}"""
+Provide analysis in this exact format:
+SHORT_NAME: [Very short name (2-3 words max)]
+DESCRIPTION: [Brief detailed description]
+SEVERITY: [HIGH/MEDIUM/LOW]
+SUMMARY: [Brief description of the error pattern]
+ROOT_CAUSE: [Common root causes]
 ```
 
 ## 📈 Coherence Score: Measuring Topic Quality
@@ -237,26 +228,12 @@ topics_discovered = {
 
 ### 🤖 **LLM Enhancement**
 
-```json
-{
-  "Topic 0": {
-    "title": "Database Connection Pool Exhaustion",
-    "summary": "Critical connection timeout issues affecting user access",
-    "severity": "Critical",
-    "root_cause": "Connection pool size insufficient for current load",
-    "immediate_actions": [
-      "Increase HikariCP maximum pool size",
-      "Check for connection leaks in application code",
-      "Monitor active connection count"
-    ]
-  },
-  "Topic 1": {
-    "title": "Query Performance Degradation", 
-    "summary": "Database queries experiencing significant slowdowns",
-    "severity": "High",
-    "root_cause": "Missing indexes or inefficient query patterns"
-  }
-}
+```
+SHORT_NAME: Connection Pool Exhaustion
+DESCRIPTION: Connections time out while waiting for a free slot in the pool
+SEVERITY: HIGH
+SUMMARY: Users cannot reach the database when the pool is full
+ROOT_CAUSE: The pool is too small for the load, or connections are not released
 ```
 
 ## ⚙️ LDA Configuration Parameters
@@ -267,11 +244,11 @@ topics_discovered = {
 |-----------|---------|--------------|---------|
 | **min_topics** | Minimum topics to test | 2 | Ensures meaningful clustering |
 | **max_topics** | Maximum topics to test | 10 | Prevents over-segmentation |
-| **passes** | Training iterations | 10 | Improves model quality |
+| **passes** | Training iterations | 2 | Keeps the analysis fast |
 | **alpha** | Document-topic sparsity | 'auto' | Learns optimal distribution |
 | **random_state** | Reproducibility | 42 | Consistent results |
 | **no_below** | Min word frequency | 2 | Removes rare words |
-| **no_above** | Max document frequency | 0.5 | Removes common words |
+| **no_above** | Max document frequency | 0.8 | Removes common words |
 
 ### 🎯 **Optimization Strategy**
 
@@ -326,22 +303,6 @@ database_stop_words = {'error', 'warning', 'info', 'debug', 'log', 'message'}
 
 # 3️⃣ Coherence threshold
 MIN_COHERENCE_THRESHOLD = 0.5  # Only accept models above this score
-```
-
-## 📊 Monitoring LDA Performance
-
-### 📈 **Key Metrics to Track**
-
-```python
-# Metrics your system should monitor
-lda_metrics = {
-    "coherence_score": 0.847,           # Topic quality
-    "num_topics_discovered": 4,         # Optimal topic count
-    "processing_time_seconds": 12.5,    # Performance
-    "documents_processed": 1500,        # Throughput
-    "successful_categorizations": 1456,  # Success rate
-    "model_stability": 0.92             # Consistency across runs
-}
 ```
 
 ## 🎯 Conclusion: Why LDA + LLM Works
