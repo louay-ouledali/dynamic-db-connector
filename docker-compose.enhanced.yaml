@@ -75,7 +75,7 @@ services:
           memory: 1GB
           cpus: '0.5'
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8080/actuator/health"] # any answer means it is up (the page needs a login)
       interval: 30s
       timeout: 10s
       retries: 5
@@ -134,6 +134,9 @@ services:
       MISTRAL_API_URL: "http://mistral-ai:11434"
       OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
       CHAT_MAX_TOKENS_DEFAULT: ${CHAT_MAX_TOKENS:-250}
+      PSEUDONYMIZE: ${PSEUDONYMIZE:-true} # hide personal data from the LLM
+      PSEUDO_PROFILE: ${PSEUDO_PROFILE:-it} # it or clinical
+      PSEUDO_KNOWN_FILE: ${PSEUDO_KNOWN_FILE:-} # optional JSON list of names to hide
     ports:
       - "${MODEL_API_PORT:-5001}:5001"
     depends_on:

@@ -25,6 +25,8 @@ import numpy as np
 from flask import Flask, request, jsonify, Response, stream_with_context
 from flask_cors import CORS
 
+from pseudonymizer import CLINICAL_DETECTORS, IT_DETECTORS, Pseudonymizer
+
 # Utils
 
 def convert_numpy_types(obj):
@@ -107,6 +109,13 @@ LDA_MIN_TOPICS_DEFAULT = int(os.environ.get('LDA_MIN_TOPICS', '2'))
 LDA_MAX_TOPICS_DEFAULT = int(os.environ.get('LDA_MAX_TOPICS', '10'))
 SKIP_NLTK_DOWNLOADS = os.environ.get('SKIP_NLTK_DOWNLOADS', 'false').lower() == 'true'
 
+# Pseudonymisation in front of the LLM
+PSEUDONYMIZE = os.environ.get('PSEUDONYMIZE', 'true').lower() == 'true'
+# "it" for server logs (host names, network addresses, user folders...), "clinical" for patient data
+PSEUDO_PROFILE = os.environ.get('PSEUDO_PROFILE', 'it').lower()
+PSEUDO_KNOWN_FILE = os.environ.get('PSEUDO_KNOWN_FILE', '')        # JSON: {"SITE": [...], "PERSON": [...]}
+LLM_OUTBOUND_LOG = os.environ.get('LLM_OUTBOUND_LOG', '')          # JSONL of exactly what the model received
+
 # DB connection string
 DB_CONN_STR = (
     f"DRIVER={{ODBC Driver 17 for SQL Server}};SERVER={DB_SERVER};DATABASE={DB_NAME};"
@@ -116,6 +125,57 @@ DB_CONN_STR = (
 db_connection: Optional[pyodbc.Connection] = None
 stop_words: Optional[set] = None
 lemmatizer: Optional[WordNetLemmatizer] = None
+
+
+# Pseudonymisation guard
+
+def _load_known_values() -> Dict[str, List[str]]:
+    if not PSEUDO_KNOWN_FILE:
+        return {}
+    try:
+        with open(PSEUDO_KNOWN_FILE, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception as e:
+        logger.error(f"Could not read known values from {PSEUDO_KNOWN_FILE}: {e}")
+        return {}
+
+
+KNOWN_VALUES = _load_known_values()
+
+
+# Added to a prompt in which something was replaced: models otherwise rewrite tokens and dates
+PSEUDO_HINT = ("\n\n(Values written as a capitalised word, an underscore and digits are placeholders: "
+               "copy them exactly as written. Write every date in the same format as in the text.)")
+
+
+def protect(guard: Optional[Pseudonymizer], prompt: str) -> str:
+    if not guard:
+        return prompt
+    sent = guard.pseudonymise(prompt)
+    return sent + PSEUDO_HINT if guard.report()['replaced'] else sent
+
+
+def new_guard() -> Optional[Pseudonymizer]:
+    """One guard per LLM call: tokens are consistent inside the call, and the mapping dies with it."""
+    if not PSEUDONYMIZE:
+        return None
+    detectors = CLINICAL_DETECTORS if PSEUDO_PROFILE == 'clinical' else IT_DETECTORS
+    return Pseudonymizer(known=KNOWN_VALUES, detectors=detectors)
+
+
+def audit_outbound(guard: Optional[Pseudonymizer], sent: str, kind: str) -> None:
+    """Record what left for the model: counts and a fingerprint, plus the text itself if configured."""
+    report = guard.report() if guard else {'replaced': {}, 'pseudonymisation': 'off'}
+    digest = Pseudonymizer.fingerprint(sent)
+    logger.info(f"LLM {kind}: sent {len(sent)} chars, sha256={digest[:16]}, replaced={report['replaced']}")
+    if LLM_OUTBOUND_LOG:
+        try:
+            os.makedirs(os.path.dirname(LLM_OUTBOUND_LOG) or '.', exist_ok=True)
+            with open(LLM_OUTBOUND_LOG, 'a', encoding='utf-8') as f:
+                f.write(json.dumps({'ts': datetime.now().isoformat(), 'kind': kind, 'sha256': digest,
+                                    'report': report, 'sent': sent}, ensure_ascii=False) + '\n')
+        except Exception as e:
+            logger.error(f"Could not write outbound LLM log: {e}")
 
 
 # Mistral client
@@ -151,10 +211,16 @@ class MistralClient:
             logger.error(f"ensure_model_loaded error: {e}")
             return False
 
-    def generate(self, prompt: str, max_tokens: int = 800) -> Optional[str]:
+    def generate(self, prompt: str, max_tokens: int = 800, report: Optional[dict] = None) -> Optional[str]:
+        # the model only sees the pseudonymised prompt; its answer is mapped back here
+        guard = new_guard()
+        sent = protect(guard, prompt)
+        audit_outbound(guard, sent, 'generate')
+        if guard and report is not None:
+            report.update(guard.report())
         payload = {
             "model": self.model,
-            "prompt": prompt,
+            "prompt": sent,
             "stream": False,
             "options": {"num_predict": max_tokens, "temperature": 0.3, "top_p": 0.9},
         }
@@ -163,7 +229,16 @@ class MistralClient:
             try:
                 r = self.session.post(f"{self.base_url}/api/generate", json=payload, timeout=self.request_timeout)
                 if r.status_code == 200:
-                    return r.json().get('response', '').strip()
+                    answer = r.json().get('response', '').strip()
+                    if not guard:
+                        return answer
+                    restored = guard.restore(answer)
+                    leftovers = guard.leftovers(restored)
+                    if leftovers:
+                        logger.warning(f"LLM answer kept {len(leftovers)} token(s) it could not map back (answer cut or invented)")
+                    if report is not None:
+                        report['unrestored'] = len(leftovers)
+                    return restored
                 logger.error(f"Mistral API error (attempt {attempt}): {r.status_code} {r.text[:200]}")
             except Exception as e:
                 logger.error(f"Mistral generate error (attempt {attempt}): {e}")
@@ -173,9 +248,14 @@ class MistralClient:
 
     def generate_stream(self, prompt: str, max_tokens: int = 800):
         """Yield tokens as they arrive from Ollama streaming API."""
+        guard = new_guard()
+        sent = protect(guard, prompt)
+        audit_outbound(guard, sent, 'stream')
+        # a token or a date can arrive split across chunks: the restorer holds the tail back
+        restorer = guard.stream_restorer() if guard else None
         payload = {
             "model": self.model,
-            "prompt": prompt,
+            "prompt": sent,
             "stream": True,
             "options": {"num_predict": max_tokens, "temperature": 0.3, "top_p": 0.9},
         }
@@ -190,7 +270,9 @@ class MistralClient:
                         obj = json.loads(line)
                         token = obj.get('response')
                         if token:
-                            yield token
+                            token = restorer.feed(token) if restorer else token
+                            if token:
+                                yield token
                         if obj.get('done'):
                             break
                     except Exception:
@@ -200,11 +282,17 @@ class MistralClient:
                                 obj = json.loads(line[5:].strip())
                                 token = obj.get('response')
                                 if token:
-                                    yield token
+                                    token = restorer.feed(token) if restorer else token
+                                    if token:
+                                        yield token
                                 if obj.get('done'):
                                     break
                             except Exception:
                                 continue
+            if restorer:
+                tail = restorer.flush()
+                if tail:
+                    yield tail
         except Exception as e:
             logger.error(f"Mistral streaming error: {e}")
             return
@@ -333,17 +421,18 @@ def chat():
         if style.lower() == 'concise':
             prompt += "\nPlease answer concisely in 2-4 short sentences."
         
-        resp = mistral_client.generate(prompt, max_tokens=max_tokens)
+        privacy: Dict[str, Any] = {}
+        resp = mistral_client.generate(prompt, max_tokens=max_tokens, report=privacy)
         if resp is None:
             logger.error("Chat failed: Mistral generate returned None (LLM unavailable or error)")
             return jsonify({'error': 'LLM unavailable'}), 503
-        
+
         # Guard against empty string responses
         if not str(resp).strip():
             logger.warning("Chat returned empty reply from Mistral")
-            return jsonify({'reply': '(no content)'}), 200
-        
-        return jsonify({'reply': resp}), 200
+            return jsonify({'reply': '(no content)', 'pseudonymised': privacy}), 200
+
+        return jsonify({'reply': resp, 'pseudonymised': privacy}), 200
     except Exception as e:
         logger.error(f"Error in chat: {e}")
         return jsonify({'error': str(e)}), 500
